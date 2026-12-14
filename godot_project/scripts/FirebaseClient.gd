@@ -9,7 +9,7 @@ const PROJECT_ID := "caos-colombia"
 const FIRESTORE_BASE := "https://firestore.googleapis.com/v1/projects/caos-colombia/databases/(default)/documents"
 const PUBLIC_WEB_URL := "https://caos-colombia.web.app"
 const LOCAL_ACCOUNTS_PATH := "user://caos_accounts_db.json"
-const CURRENT_VERSION := "0.1.2"
+const CURRENT_VERSION := "0.1.3"
 
 func _sha256(txt: String) -> String:
 	return (txt.strip_edges().to_lower() + "::caos_colombia_2026_salt").sha256_text()

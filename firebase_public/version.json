@@ -1,6 +1,6 @@
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "android_url": "https://github.com/jordanjsbm/caos-colombia/releases/download/v0.1/CaosColombia-v0.1.apk",
   "web_url": "https://caos-colombia.web.app",
-  "notes": "Joystick 360 multi-touch, salas online en vivo, trafico en cola y cero simbolos QR"
+  "notes": "Apuntado estilo CoD Mobile con boton MIRA (ADS) y reticula central, botones monocromaticos, lista de jugadores conectados y modo frio anti-calentamiento para celular"
 }

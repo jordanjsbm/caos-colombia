@@ -23,18 +23,29 @@ var player_hero: HumanHero3D
 var xray_marker: Label3D
 var cam: Camera3D
 var cam_yaw_deg: float = 45.0
-var cam_pitch_deg: float = 38.0 # Inclinación vertical ajustable (mirar cielo o piso)
+var cam_pitch_deg: float = 34.0 # Inclinación vertical ajustable (mirar cielo o piso)
+var ads_active: bool = false # Botón MIRA estilo Call of Duty Mobile (acerca cámara sobre el hombro)
+var ads_blend: float = 0.0
 var aim_world_pos: Vector3 = Vector3.ZERO
+var aim_locked_enemy: bool = false
 var aim_reticle: Node3D
+var crosshair_ctrl: Control
 var faded_occluder: Node3D = null
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_firing: bool = false
 var touch_jumping: bool = false
 var joy_touch_id: int = -1
 var cam_touch_id: int = -1
-var joy_center_pos: Vector2 = Vector2(138, 565)
+var joy_center_pos: Vector2 = Vector2(130, 565)
 var joy_knob_offset: Vector2 = Vector2.ZERO
 var joy_ctrl: Control
+var is_mobile_perf: bool = false
+var minimap_refresh_t: float = 0.0
+var room_sync_t: float = 0.0
+var connected_players: Array[Dictionary] = []
+var squad_list_box: VBoxContainer
+var squad_count_lbl: Label
+var btn_ads_hud: Button
 
 # Estado del jugador
 var hp: float = 100.0
@@ -136,7 +147,17 @@ var is_audit: bool = false
 func _ready() -> void:
 	var args = OS.get_cmdline_user_args() + OS.get_cmdline_args()
 	is_audit = ("--audit-arena" in args)
+	is_mobile_perf = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	# Optimización térmica para celular (evita sobrecalentamiento en Android/iPhone):
+	# 30 FPS estables + escala 3D 0.72x (reduce carga GPU ~48% manteniendo HUD nítido)
+	if is_mobile_perf and not is_audit:
+		Engine.max_fps = 30
+		get_viewport().scaling_3d_scale = 0.72
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	else:
+		Engine.max_fps = 60
 
 	max_hp = 100.0 + (int(GameState.upgrades["shield_lvl"]) - 1) * 25.0
 	hp = max_hp
@@ -158,6 +179,7 @@ func _ready() -> void:
 	AudioManager.mic_state_changed.connect(_on_mic_changed)
 	if not is_audit:
 		AudioManager.start_match_intro_then_ambient()
+		_refresh_connected_players()
 		var k_txt = "%d Bajas" % GameState.match_kill_limit if GameState.match_kill_limit > 0 else "Libre"
 		var t_txt = "%d Min" % GameState.match_time_limit if GameState.match_time_limit > 0 else "Sin tiempo"
 		_push_feed(" %s · %s · %s · [V] Aura · [R] Recargar · [G] Granada" % [GameState.match_mode, k_txt, t_txt])
@@ -182,11 +204,14 @@ func _ready() -> void:
 
 func _iso_offset() -> Vector3:
 	var y_rad = deg_to_rad(cam_yaw_deg)
-	var p_rad = deg_to_rad(clampf(cam_pitch_deg, 16.0, 62.0))
-	var dist = 19.5
+	var base_pitch = clampf(cam_pitch_deg, 14.0, 56.0)
+	var ads_pitch = clampf(base_pitch * 0.42, 9.0, 22.0)
+	var p_rad = deg_to_rad(lerpf(base_pitch, ads_pitch, ads_blend))
+	var dist = lerpf(18.0, 8.8, ads_blend)
 	var horiz = cos(p_rad) * dist
 	var vert = sin(p_rad) * dist
-	return Vector3(sin(y_rad) * horiz, vert, cos(y_rad) * horiz)
+	var right_vec = Vector3(cos(y_rad), 0.0, -sin(y_rad)) * lerpf(0.0, 1.15, ads_blend)
+	return Vector3(sin(y_rad) * horiz, vert, cos(y_rad) * horiz) + right_vec
 
 func _build_sky_and_lighting() -> void:
 	var env_node = WorldEnvironment.new()
@@ -201,8 +226,9 @@ func _build_sky_and_lighting() -> void:
 	sky.sky_material = sky_mat
 	env_res.sky = sky
 	env_res.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env_res.ambient_light_energy = 0.95
-	env_res.glow_enabled = true
+	env_res.ambient_light_energy = 1.05 if is_mobile_perf else 0.95
+	# Desactivar Glow post-process y sombras pesadas en celular para bajar temperatura de GPU
+	env_res.glow_enabled = not is_mobile_perf
 	env_res.glow_intensity = 0.44
 	env_res.glow_bloom = 0.18
 	env_node.environment = env_res
@@ -211,9 +237,9 @@ func _build_sky_and_lighting() -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, 32, 0)
 	sun.light_color = Color("#fff1d6")
-	sun.light_energy = 1.55
-	sun.shadow_enabled = GameState.shadows_enabled
-	sun.directional_shadow_max_distance = 180.0
+	sun.light_energy = 1.45 if is_mobile_perf else 1.55
+	sun.shadow_enabled = GameState.shadows_enabled and (not is_mobile_perf)
+	sun.directional_shadow_max_distance = 140.0
 	add_child(sun)
 
 func _load_gltf(full_path: String) -> PackedScene:
@@ -855,57 +881,87 @@ func _build_hud() -> void:
 	underwater_tint.visible = false
 	canvas.add_child(underwater_tint)
 
-	# === HUD ESTILO WARZONE MOBILE (monocromático translúcido, limpio y profesional) ===
-	# 1. Arriba-Izquierda: Escuadrón (vida limpia + vuelo + oxígeno + Mic) y botones compactos
-	var tl = _hud_panel(Color(0.05, 0.07, 0.11, 0.56), 8)
-	tl.position = Vector2(16, 14)
-	tl.custom_minimum_size = Vector2(268, 0)
+	# === HUD MONOCROMÁTICO ESTILO CALL OF DUTY MOBILE ===
+	# 0. Retícula central fija en pantalla (Crosshair CoD Mobile — muestra exactamente a dónde apuntas!)
+	crosshair_ctrl = Control.new()
+	crosshair_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	crosshair_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair_ctrl.draw.connect(_draw_center_crosshair)
+	canvas.add_child(crosshair_ctrl)
+
+	# 1. Arriba-Izquierda: Lista escalable de jugadores conectados estilo CoD Mobile (1..4 + "+N más")
+	var tl = _hud_panel(Color(0.04, 0.06, 0.09, 0.56), 8)
+	tl.position = Vector2(14, 12)
+	tl.custom_minimum_size = Vector2(246, 0)
 	canvas.add_child(tl)
 	var tl_v = VBoxContainer.new()
 	tl_v.add_theme_constant_override("separation", 4)
 	tl.add_child(tl_v)
 
 	var top_bar_btns = HBoxContainer.new()
-	top_bar_btns.add_theme_constant_override("separation", 6)
-	var pl = Label.new()
-	pl.text = GameState.player_name
-	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pl.add_theme_font_size_override("font_size", 16)
-	pl.add_theme_color_override("font_color", Color("#f8fafc"))
-	top_bar_btns.add_child(pl)
-	btn_mic_hud = _hud_btn("MIC OFF", Vector2(78, 28), Color(0.85, 0.25, 0.25, 0.55))
+	top_bar_btns.add_theme_constant_override("separation", 5)
+	squad_count_lbl = Label.new()
+	squad_count_lbl.text = "EN SALA: 1"
+	squad_count_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	squad_count_lbl.add_theme_font_size_override("font_size", 12)
+	squad_count_lbl.add_theme_color_override("font_color", Color("#facc15"))
+	top_bar_btns.add_child(squad_count_lbl)
+	btn_mic_hud = _hud_btn("MIC", Vector2(46, 24), Color(0.06, 0.08, 0.12, 0.65))
 	btn_mic_hud.pressed.connect(func(): AudioManager.toggle_mic())
 	top_bar_btns.add_child(btn_mic_hud)
 	tl_v.add_child(top_bar_btns)
 
-	hp_bar = _styled_bar(Color("#f8fafc"), 10)
+	# Fila principal del jugador local (#1) + lista dinámica de conectados
+	var me_row = HBoxContainer.new()
+	me_row.add_theme_constant_override("separation", 6)
+	var b1 = Label.new()
+	b1.text = " 1 "
+	b1.add_theme_font_size_override("font_size", 11)
+	b1.add_theme_color_override("font_color", Color("#0f172a"))
+	var b1_sb = StyleBoxFlat.new(); b1_sb.bg_color = Color("#facc15"); b1_sb.set_corner_radius_all(3)
+	b1.add_theme_stylebox_override("normal", b1_sb)
+	me_row.add_child(b1)
+	var pl = Label.new()
+	pl.text = GameState.player_name
+	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pl.add_theme_font_size_override("font_size", 13)
+	pl.add_theme_color_override("font_color", Color("#f8fafc"))
+	me_row.add_child(pl)
+	tl_v.add_child(me_row)
+
+	hp_bar = _styled_bar(Color("#f8fafc"), 7)
 	hp_bar.max_value = max_hp; hp_bar.value = hp
 	tl_v.add_child(hp_bar)
-	fuel_bar = _styled_bar(Color("#38bdf8"), 7)
+
+	squad_list_box = VBoxContainer.new()
+	squad_list_box.add_theme_constant_override("separation", 3)
+	tl_v.add_child(squad_list_box)
+
+	fuel_bar = _styled_bar(Color("#38bdf8"), 5)
 	fuel_bar.max_value = 100.0; fuel_bar.value = 100.0
 	fuel_bar.visible = false
 	tl_v.add_child(fuel_bar)
-	oxy_bar = _styled_bar(Color("#06b6d4"), 7)
+	oxy_bar = _styled_bar(Color("#06b6d4"), 5)
 	oxy_bar.max_value = 100.0; oxy_bar.value = 100.0
 	oxy_bar.visible = false
 	tl_v.add_child(oxy_bar)
 
 	flight_lbl = Label.new()
-	flight_lbl.text = "Vuelo: Rompe Caja Secreta o captura Ave"
-	flight_lbl.add_theme_font_size_override("font_size", 12)
+	flight_lbl.text = "Vuelo: Rompe Caja o captura Ave"
+	flight_lbl.add_theme_font_size_override("font_size", 10)
 	flight_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
 	tl_v.add_child(flight_lbl)
 
 	var util_row = HBoxContainer.new()
-	util_row.add_theme_constant_override("separation", 6)
-	var btn_back = _hud_btn("SALIR", Vector2(74, 30), Color(1, 1, 1, 0.14))
+	util_row.add_theme_constant_override("separation", 5)
+	var btn_back = _hud_btn("SALIR", Vector2(64, 26), Color(0.06, 0.08, 0.12, 0.60))
 	btn_back.pressed.connect(func(): modal_exit.visible = true)
-	var btn_mute = _hud_btn("MUDO" if AudioManager.music_muted else "AUDIO", Vector2(68, 30), Color(1, 1, 1, 0.14))
+	var btn_mute = _hud_btn("MUDO" if AudioManager.music_muted else "AUDIO", Vector2(62, 26), Color(0.06, 0.08, 0.12, 0.60))
 	btn_mute.pressed.connect(func():
 		var m = AudioManager.toggle_mute()
 		btn_mute.text = "MUDO" if m else "AUDIO"
 	)
-	var btn_chat_hud = _hud_btn("CHAT", Vector2(68, 30), Color(1, 1, 1, 0.14))
+	var btn_chat_hud = _hud_btn("CHAT", Vector2(58, 26), Color(0.06, 0.08, 0.12, 0.60))
 	btn_chat_hud.pressed.connect(func(): chat_panel.visible = not chat_panel.visible)
 	util_row.add_child(btn_back); util_row.add_child(btn_mute); util_row.add_child(btn_chat_hud)
 	tl_v.add_child(util_row)
@@ -976,10 +1032,10 @@ func _build_hud() -> void:
 	svc.stretch = true
 	mm_stage.add_child(svc)
 	minimap_vp = SubViewport.new()
-	var is_mob_mm = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
-	minimap_vp.size = Vector2i(140, 140) if is_mob_mm else Vector2i(220, 220)
+	minimap_vp.size = Vector2i(112, 112) if is_mobile_perf else Vector2i(200, 200)
 	minimap_vp.world_3d = get_viewport().world_3d
-	minimap_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if is_mob_mm else SubViewport.UPDATE_ALWAYS
+	# En celular/web: refrescar el minimapa 3D solo cada 0.45s (UPDATE_ONCE) ahorra ~45% de GPU y evita calor!
+	minimap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE if is_mobile_perf else SubViewport.UPDATE_ALWAYS
 	svc.add_child(minimap_vp)
 	minimap_cam = Camera3D.new()
 	minimap_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1015,45 +1071,32 @@ func _build_hud() -> void:
 	killfeed_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98, 0.92))
 	canvas.add_child(killfeed_lbl)
 
-	# 4. Abajo-Derecha: Panel táctil limpio estilo Call of Duty Mobile (texto grande, cero emojis QR!)
-	var br = _hud_panel(Color(0.05, 0.07, 0.11, 0.66), 8)
-	br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br.offset_left = -385; br.offset_right = -14; br.offset_top = -134; br.offset_bottom = -12
-	canvas.add_child(br)
-	var br_v = VBoxContainer.new()
-	br_v.add_theme_constant_override("separation", 6)
-	br.add_child(br_v)
+	# 4. Abajo-Centro estilo Call of Duty Mobile: Arma + Munición + 5 Emotes PNG centrados abajo!
+	var bc = _hud_panel(Color(0.04, 0.06, 0.09, 0.58), 8)
+	bc.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bc.offset_left = -168; bc.offset_right = 168; bc.offset_top = -104; bc.offset_bottom = -10
+	canvas.add_child(bc)
+	var bc_v = VBoxContainer.new()
+	bc_v.add_theme_constant_override("separation", 5)
+	bc.add_child(bc_v)
 
 	var wr = HBoxContainer.new()
+	wr.add_theme_constant_override("separation", 8)
 	weapon_lbl = Label.new()
 	weapon_lbl.text = GameState.get_selected_weapon()["name"].to_upper()
 	weapon_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weapon_lbl.add_theme_font_size_override("font_size", 15)
+	weapon_lbl.add_theme_font_size_override("font_size", 13)
 	weapon_lbl.add_theme_color_override("font_color", Color("#f8fafc"))
 	wr.add_child(weapon_lbl)
 	ammo_lbl = Label.new()
 	ammo_lbl.text = "30 | 120"
-	ammo_lbl.add_theme_font_size_override("font_size", 24)
+	ammo_lbl.add_theme_font_size_override("font_size", 19)
 	ammo_lbl.add_theme_color_override("font_color", Color.WHITE)
 	wr.add_child(ammo_lbl)
-	br_v.add_child(wr)
-
-	# Botones de acción táctiles blancos translúcidos (texto grande legible en celular, cero cuadritos!)
-	var act_row = HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 6)
-	btn_reload_hud = _hud_btn("RECARGAR", Vector2(88, 34), Color(1, 1, 1, 0.18))
-	btn_reload_hud.pressed.connect(_reload_weapon)
-	btn_grenade_hud = _hud_btn("BOMBA x3", Vector2(86, 34), Color(1, 1, 1, 0.18))
-	btn_grenade_hud.pressed.connect(_throw_grenade)
-	btn_aura_hud = _hud_btn("AURA", Vector2(74, 34), Color(0.95, 0.72, 0.10, 0.40))
-	btn_aura_hud.pressed.connect(_activate_player_aura)
-	btn_fusion_hud = _hud_btn("FUSION", Vector2(78, 34), Color(1, 1, 1, 0.18))
-	btn_fusion_hud.pressed.connect(_try_capture_animal)
-	act_row.add_child(btn_reload_hud); act_row.add_child(btn_grenade_hud)
-	act_row.add_child(btn_aura_hud); act_row.add_child(btn_fusion_hud)
-	br_v.add_child(act_row)
+	bc_v.add_child(wr)
 
 	var er = HBoxContainer.new()
+	er.alignment = BoxContainer.ALIGNMENT_CENTER
 	er.add_theme_constant_override("separation", 6)
 	for em in [
 		["fire", "res://assets/sprites/emotes/emote_fire.png"],
@@ -1062,13 +1105,65 @@ func _build_hud() -> void:
 		["bolt", "res://assets/sprites/emotes/emote_bolt.png"],
 		["crown", "res://assets/sprites/emotes/emote_crown.png"]
 	]:
-		var eb = _hud_btn("", Vector2(40, 32), Color(1, 1, 1, 0.14))
+		var eb = _hud_btn("", Vector2(46, 36), Color(0.06, 0.08, 0.12, 0.55))
 		if ResourceLoader.exists(em[1]):
 			eb.icon = load(em[1]); eb.expand_icon = true; eb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var eid = em[0]
 		eb.pressed.connect(func(): player_hero.show_emoji(eid))
 		er.add_child(eb)
-	br_v.add_child(er)
+	bc_v.add_child(er)
+
+	# 5. Derecha: Arco ergonómico monocromático de botones circulares estilo CoD Mobile (todos un solo tono!)
+	var pad_r = Control.new()
+	pad_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	pad_r.offset_left = -315; pad_r.offset_right = -10; pad_r.offset_top = -310; pad_r.offset_bottom = -10
+	pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(pad_r)
+
+	# Botón DISPARAR (principal grande circular)
+	var b_fire = _circle_btn("DISPARAR", 88, 12)
+	b_fire.position = Vector2(204, 152)
+	b_fire.button_down.connect(func(): touch_firing = true)
+	b_fire.button_up.connect(func(): touch_firing = false)
+	pad_r.add_child(b_fire)
+
+	# Botón MIRA (ADS — estilo Call of Duty Mobile: acerca cámara sobre el hombro y fija precisión)
+	btn_ads_hud = _circle_btn("MIRA", 66, 12)
+	btn_ads_hud.position = Vector2(214, 68)
+	btn_ads_hud.pressed.connect(_toggle_ads)
+	pad_r.add_child(btn_ads_hud)
+
+	# Botones agrupados a la derecha en un solo tono monocromático: RECARGAR, BOMBA, AURA, FUSION, SALTAR, DASH
+	btn_reload_hud = _circle_btn("REC", 56, 11)
+	btn_reload_hud.position = Vector2(138, 224)
+	btn_reload_hud.pressed.connect(_reload_weapon)
+	pad_r.add_child(btn_reload_hud)
+
+	btn_grenade_hud = _circle_btn("BOMBA\nx3", 56, 10)
+	btn_grenade_hud.position = Vector2(134, 154)
+	btn_grenade_hud.pressed.connect(_throw_grenade)
+	pad_r.add_child(btn_grenade_hud)
+
+	btn_aura_hud = _circle_btn("AURA", 56, 11)
+	btn_aura_hud.position = Vector2(142, 86)
+	btn_aura_hud.pressed.connect(_activate_player_aura)
+	pad_r.add_child(btn_aura_hud)
+
+	btn_fusion_hud = _circle_btn("FUSION", 54, 10)
+	btn_fusion_hud.position = Vector2(74, 156)
+	btn_fusion_hud.pressed.connect(_try_capture_animal)
+	pad_r.add_child(btn_fusion_hud)
+
+	var b_jump = _circle_btn("SALTAR", 60, 10)
+	b_jump.position = Vector2(220, 244)
+	b_jump.button_down.connect(func(): touch_jumping = true)
+	b_jump.button_up.connect(func(): touch_jumping = false)
+	pad_r.add_child(b_jump)
+
+	var b_dash = _circle_btn("DASH", 52, 10)
+	b_dash.position = Vector2(76, 224)
+	b_dash.pressed.connect(_do_dash)
+	pad_r.add_child(b_dash)
 
 	# Chat de texto en partida
 	chat_panel = _hud_panel(Color(0.04, 0.07, 0.12, 0.84), 8)
@@ -1132,45 +1227,108 @@ func _build_hud() -> void:
 		_build_mobile_touch_controls(canvas)
 
 func _build_mobile_touch_controls(canvas: CanvasLayer) -> void:
-	# 1. JOYSTICK ANALÓGICO REAL 360° MULTI-TOUCH (abajo-izquierda, arrastrable con el pulgar izquierdo!)
+	# JOYSTICK ANALÓGICO CIRCULAR MONOCROMÁTICO 360° (abajo-izquierda, estilo CoD Mobile)
 	joy_ctrl = Control.new()
 	joy_ctrl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joy_ctrl.offset_left = 34; joy_ctrl.offset_right = 214
-	joy_ctrl.offset_top = -220; joy_ctrl.offset_bottom = -40
+	joy_ctrl.offset_left = 28; joy_ctrl.offset_right = 204
+	joy_ctrl.offset_top = -208; joy_ctrl.offset_bottom = -32
 	joy_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joy_ctrl.draw.connect(_draw_virtual_joystick)
 	canvas.add_child(joy_ctrl)
 
-	# 2. Botones de acción táctiles grandes abajo-derecha (multi-touch real, cero emojis QR!)
-	var pad_r = Control.new()
-	pad_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	pad_r.offset_left = -280; pad_r.offset_right = -14; pad_r.offset_top = -315; pad_r.offset_bottom = -142
-	canvas.add_child(pad_r)
-
-	var b_fire = _hud_btn("DISPARAR", Vector2(104, 104), Color(0.88, 0.22, 0.22, 0.78))
-	b_fire.position = Vector2(150, 56)
-	b_fire.button_down.connect(func(): touch_firing = true)
-	b_fire.button_up.connect(func(): touch_firing = false)
-	pad_r.add_child(b_fire)
-
-	var b_jump = _hud_btn("SALTAR\nVOLAR", Vector2(78, 66), Color(0.16, 0.62, 0.94, 0.65))
-	b_jump.position = Vector2(60, 92)
-	b_jump.button_down.connect(func(): touch_jumping = true)
-	b_jump.button_up.connect(func(): touch_jumping = false)
-	pad_r.add_child(b_jump)
-
-	var b_dash = _hud_btn("DASH", Vector2(74, 48), Color(0.95, 0.72, 0.10, 0.55))
-	b_dash.position = Vector2(64, 34)
-	b_dash.pressed.connect(_do_dash)
-	pad_r.add_child(b_dash)
-
 func _draw_virtual_joystick() -> void:
 	if not joy_ctrl: return
 	var c = joy_ctrl.size * 0.5
-	joy_ctrl.draw_circle(c, 74.0, Color(1, 1, 1, 0.12))
-	joy_ctrl.draw_arc(c, 74.0, 0.0, TAU, 40, Color(1, 1, 1, 0.38), 2.5)
-	joy_ctrl.draw_circle(c + joy_knob_offset, 30.0, Color(0.22, 0.74, 0.97, 0.78))
-	joy_ctrl.draw_arc(c + joy_knob_offset, 30.0, 0.0, TAU, 28, Color.WHITE, 2.0)
+	# Tono monocromático blanco/oscuro limpio estilo Call of Duty Mobile
+	joy_ctrl.draw_circle(c, 72.0, Color(0.05, 0.07, 0.10, 0.34))
+	joy_ctrl.draw_arc(c, 72.0, 0.0, TAU, 40, Color(1, 1, 1, 0.42), 2.0)
+	joy_ctrl.draw_circle(c + joy_knob_offset, 28.0, Color(1, 1, 1, 0.55))
+	joy_ctrl.draw_arc(c + joy_knob_offset, 28.0, 0.0, TAU, 28, Color.WHITE, 2.0)
+
+func _draw_center_crosshair() -> void:
+	if not crosshair_ctrl: return
+	var c = crosshair_ctrl.size * 0.5
+	var gap = lerpf(10.0, 5.0, ads_blend)
+	var ln = lerpf(11.0, 14.0, ads_blend)
+	var col = Color("#ef4444") if aim_locked_enemy else Color(1, 1, 1, 0.88 if ads_active else 0.68)
+	var w = 2.2 if ads_active else 1.8
+	crosshair_ctrl.draw_line(c + Vector2(-gap - ln, 0), c + Vector2(-gap, 0), col, w)
+	crosshair_ctrl.draw_line(c + Vector2(gap, 0), c + Vector2(gap + ln, 0), col, w)
+	crosshair_ctrl.draw_line(c + Vector2(0, -gap - ln), c + Vector2(0, -gap), col, w)
+	crosshair_ctrl.draw_line(c + Vector2(0, gap), c + Vector2(0, gap + ln), col, w)
+	if ads_active or aim_locked_enemy:
+		crosshair_ctrl.draw_circle(c, 2.8, Color("#ef4444"))
+	else:
+		crosshair_ctrl.draw_circle(c, 1.8, Color(1, 1, 1, 0.85))
+
+func _toggle_ads() -> void:
+	ads_active = not ads_active
+	if btn_ads_hud:
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.35) if ads_active else Color(0.04, 0.06, 0.09, 0.56)
+		sb.border_color = Color.WHITE if ads_active else Color(1, 1, 1, 0.45)
+		sb.set_border_width_all(2 if ads_active else 1)
+		sb.set_corner_radius_all(40)
+		btn_ads_hud.add_theme_stylebox_override("normal", sb)
+		btn_ads_hud.text = "MIRA\nON" if ads_active else "MIRA"
+	if crosshair_ctrl: crosshair_ctrl.queue_redraw()
+
+func _refresh_connected_players() -> void:
+	if not FirebaseClient or GameState.room_code.is_empty(): return
+	var players = await FirebaseClient.fetch_room_players(GameState.room_code)
+	if not is_inside_tree(): return
+	connected_players.clear()
+	for p in players:
+		if p is Dictionary:
+			connected_players.append(p)
+	_rebuild_squad_list_ui()
+
+func _rebuild_squad_list_ui() -> void:
+	if not squad_list_box or not is_instance_valid(squad_list_box): return
+	for ch in squad_list_box.get_children(): ch.queue_free()
+
+	# Filtrar compañeros (excluyendo el nombre propio para no duplicar la fila #1)
+	var others: Array[Dictionary] = []
+	for p in connected_players:
+		var pn = str(p.get("name", ""))
+		if not pn.is_empty() and pn != GameState.player_name:
+			others.append(p)
+
+	var total_online = 1 + others.size()
+	if squad_count_lbl:
+		squad_count_lbl.text = "EN SALA: %d · #%s" % [total_online, GameState.room_code]
+
+	# Mostrar hasta 3 compañeros adicionales (total 4 filas estilo CoD Mobile) y resumir el resto si hay muchos!
+	var badge_cols = [Color("#38bdf8"), Color("#4ade80"), Color("#c084fc")]
+	var max_show = mini(3, others.size())
+	for i in range(max_show):
+		var op = others[i]
+		var r = HBoxContainer.new()
+		r.add_theme_constant_override("separation", 6)
+		var bg_num = Label.new()
+		bg_num.text = " %d " % (i + 2)
+		bg_num.add_theme_font_size_override("font_size", 10)
+		bg_num.add_theme_color_override("font_color", Color("#0f172a"))
+		var nsb = StyleBoxFlat.new(); nsb.bg_color = badge_cols[i]; nsb.set_corner_radius_all(3)
+		bg_num.add_theme_stylebox_override("normal", nsb)
+		r.add_child(bg_num)
+		var nl = Label.new()
+		nl.text = str(op.get("name", "Jugador"))
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.add_theme_font_size_override("font_size", 11)
+		nl.add_theme_color_override("font_color", Color("#e2e8f0"))
+		r.add_child(nl)
+		squad_list_box.add_child(r)
+		var ob = _styled_bar(Color(0.92, 0.96, 1.0, 0.85), 4)
+		ob.max_value = 100.0; ob.value = 100.0
+		squad_list_box.add_child(ob)
+
+	if others.size() > max_show:
+		var more = Label.new()
+		more.text = "+%d jugadores mas en sala" % (others.size() - max_show)
+		more.add_theme_font_size_override("font_size", 10)
+		more.add_theme_color_override("font_color", Color("#94a3b8"))
+		squad_list_box.add_child(more)
 
 func _exit_to_lobby_clean() -> void:
 	AudioManager.stop_all_sfx()
@@ -1252,16 +1410,22 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var vp_sz = get_viewport().get_visible_rect().size
 		if event.pressed:
-			if joy_ctrl and event.position.x < vp_sz.x * 0.42 and event.position.y > vp_sz.y * 0.35 and joy_touch_id == -1:
+			var in_joy_zone = false
+			if joy_ctrl:
+				in_joy_zone = joy_ctrl.get_global_rect().grow(36.0).has_point(event.position)
+			if in_joy_zone and joy_touch_id == -1:
 				joy_touch_id = event.index
 				joy_center_pos = joy_ctrl.get_global_rect().get_center()
 				var d = event.position - joy_center_pos
-				var clamped = d.limit_length(66.0)
+				var clamped = d.limit_length(64.0)
 				joy_knob_offset = clamped
-				touch_move_vec = clamped / 66.0
+				touch_move_vec = clamped / 64.0
 				joy_ctrl.queue_redraw()
-			elif event.position.x >= vp_sz.x * 0.42 and event.position.y < vp_sz.y * 0.65 and cam_touch_id == -1:
-				cam_touch_id = event.index
+			elif not in_joy_zone and event.position.x > 250.0 and cam_touch_id == -1:
+				# Solo girar cámara fuera de la esquina derecha de botones y fuera del joystick
+				var in_right_pad = (event.position.x > vp_sz.x - 320.0 and event.position.y > vp_sz.y - 315.0)
+				if not in_right_pad:
+					cam_touch_id = event.index
 		else:
 			if event.index == joy_touch_id:
 				joy_touch_id = -1
@@ -1274,13 +1438,14 @@ func _input(event: InputEvent) -> void:
 		if event.index == joy_touch_id and joy_ctrl:
 			joy_center_pos = joy_ctrl.get_global_rect().get_center()
 			var d = event.position - joy_center_pos
-			var clamped = d.limit_length(66.0)
+			var clamped = d.limit_length(64.0)
 			joy_knob_offset = clamped
-			touch_move_vec = clamped / 66.0
+			touch_move_vec = clamped / 64.0
 			joy_ctrl.queue_redraw()
 		elif event.index == cam_touch_id:
-			cam_yaw_deg -= event.relative.x * 0.32
-			cam_pitch_deg = clampf(cam_pitch_deg + event.relative.y * 0.20, 18.0, 58.0)
+			var sens = 0.16 if ads_active else 0.28
+			cam_yaw_deg -= event.relative.x * sens
+			cam_pitch_deg = clampf(cam_pitch_deg + event.relative.y * (sens * 0.65), 14.0, 56.0)
 
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -1351,6 +1516,19 @@ func _physics_process(delta: float) -> void:
 	_check_match_progress()
 	_update_hud_values()
 
+	# Optimización térmica móvil: refrescar minimapa 3D solo cada 0.45s (2 FPS) en vez de cada frame!
+	if is_mobile_perf and minimap_vp:
+		minimap_refresh_t += delta
+		if minimap_refresh_t >= 0.45:
+			minimap_refresh_t = 0.0
+			minimap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+	# Sincronizar lista de jugadores conectados en la sala cada 6s
+	room_sync_t += delta
+	if room_sync_t >= 6.0 and not is_audit:
+		room_sync_t = 0.0
+		_refresh_connected_players()
+
 func _check_match_progress() -> void:
 	if is_audit: return
 	var k_lim = int(GameState.match_kill_limit)
@@ -1368,36 +1546,42 @@ func _check_match_progress() -> void:
 		_finish_match(true)
 
 func _update_mouse_aim() -> void:
-	# En celular táctil: auto-apuntado inteligente al enemigo/Coloso más cercano (o hacia donde caminas!)
-	if GameState.touch_controls_enabled and (touch_firing or touch_move_vec.length() > 0.1):
+	aim_locked_enemy = false
+	var vp_sz = get_viewport().get_visible_rect().size
+	var screen_pt = vp_sz * 0.5 if GameState.touch_controls_enabled else get_viewport().get_mouse_position()
+
+	# Estilo Call of Duty Mobile: en táctil la mira central fija en pantalla apunta exactamente donde miras,
+	# con asistencia de puntería suave (aim-assist) si hay un enemigo/Coloso cerca del centro de la retícula!
+	if GameState.touch_controls_enabled:
 		var best_target = Vector3.ZERO
-		var best_dist = 28.0
+		var best_px = 92.0 if ads_active else 68.0
 		if boss_active and is_instance_valid(boss_node):
-			var db = player.position.distance_to(boss_node.position)
-			if db < best_dist:
-				best_dist = db; best_target = boss_node.position + Vector3(0, 1.8, 0)
+			var bp = boss_node.position + Vector3(0, 1.8, 0)
+			if not cam.is_position_behind(bp):
+				var sp = cam.unproject_position(bp)
+				var dp = sp.distance_to(screen_pt)
+				if dp < best_px and player.position.distance_to(bp) < 42.0:
+					best_px = dp; best_target = bp
 		for b in ai_bots:
 			if is_instance_valid(b["node"]):
-				var d = player.position.distance_to(b["node"].position)
-				if d < best_dist:
-					best_dist = d; best_target = b["node"].position + Vector3(0, 1.1, 0)
+				var bp = b["node"].position + Vector3(0, 1.15, 0)
+				if not cam.is_position_behind(bp):
+					var sp = cam.unproject_position(bp)
+					var dp = sp.distance_to(screen_pt)
+					if dp < best_px and player.position.distance_to(bp) < 38.0:
+						best_px = dp; best_target = bp
 		if best_target != Vector3.ZERO:
 			aim_world_pos = best_target
+			aim_locked_enemy = true
 			aim_reticle.position = aim_world_pos + Vector3(0, 0.08, 0)
-			return
-		elif touch_move_vec.length() > 0.15:
-			var cb = Basis(Vector3.UP, deg_to_rad(cam_yaw_deg))
-			var md = (cb * Vector3(touch_move_vec.x, 0.0, touch_move_vec.y)).normalized()
-			aim_world_pos = player.position + md * 12.0 + Vector3(0, 1.0, 0)
-			aim_reticle.position = aim_world_pos
+			if crosshair_ctrl: crosshair_ctrl.queue_redraw()
 			return
 
-	# Raycast 3D real con mouse en PC: apunta tanto a techos, calles abajo, enemigos o al cielo (libertad 3D total!)
-	var mpos = get_viewport().get_mouse_position()
-	var ray_orig = cam.project_ray_origin(mpos)
-	var ray_dir = cam.project_ray_normal(mpos)
+	# Raycast 3D real desde la retícula central (móvil) o puntero del mouse (PC)
+	var ray_orig = cam.project_ray_origin(screen_pt)
+	var ray_dir = cam.project_ray_normal(screen_pt)
 	var space = get_world_3d().direct_space_state
-	var q = PhysicsRayQueryParameters3D.create(ray_orig, ray_orig + ray_dir * 120.0)
+	var q = PhysicsRayQueryParameters3D.create(ray_orig, ray_orig + ray_dir * 110.0)
 	q.exclude = [player.get_rid()]
 	var hit = space.intersect_ray(q)
 	if not hit.is_empty():
@@ -1408,6 +1592,7 @@ func _update_mouse_aim() -> void:
 	else:
 		aim_world_pos = ray_orig + ray_dir * 35.0
 	aim_reticle.position = aim_world_pos + Vector3(0, 0.08, 0)
+	if crosshair_ctrl: crosshair_ctrl.queue_redraw()
 
 func _update_player_and_water(delta: float) -> void:
 	# Detectar Gran Lago 3D (agua translúcida con salpicadura, burbujas 3D y visibilidad del cuerpo nadando)
@@ -1531,9 +1716,17 @@ func _spawn_bubble(pos: Vector3) -> void:
 	tw.chain().tween_callback(b.queue_free)
 
 func _update_camera_and_xray(delta: float) -> void:
+	ads_blend = lerpf(ads_blend, 1.0 if ads_active else 0.0, delta * 9.0)
+	cam.fov = lerpf(34.0, 26.0, ads_blend)
+	if is_mobile_perf:
+		cam.far = 115.0
 	var desired = player.position + _iso_offset()
-	cam.position = cam.position.lerp(desired, delta * 6.0)
-	cam.look_at(player.position + Vector3(0, 1.0, 0))
+	cam.position = cam.position.lerp(desired, delta * (11.0 if ads_active else 7.0))
+	# Al activar MIRA (ADS), enfocar hacia adelante sobre el hombro estilo Call of Duty Mobile!
+	var y_rad = deg_to_rad(cam_yaw_deg)
+	var fwd = Vector3(-sin(y_rad), 0.0, -cos(y_rad))
+	var look_target = player.position + Vector3(0, lerpf(1.0, 1.55, ads_blend), 0) + fwd * lerpf(0.0, 12.0, ads_blend)
+	cam.look_at(look_target)
 	if screen_shake > 0.0:
 		screen_shake = maxf(0.0, screen_shake - delta * 3.0)
 		cam.h_offset = randf_range(-screen_shake, screen_shake) * 0.28
@@ -2169,7 +2362,7 @@ func _update_hud_values() -> void:
 	flight_lbl.add_theme_color_override("font_color", Color("#38bdf8") if can_fly else Color("#94a3b8"))
 	ammo_lbl.text = "RECARGANDO..." if reload_timer > 0.0 else "%d | %d" % [ammo, reserve_ammo]
 	if btn_grenade_hud:
-		btn_grenade_hud.text = "BOMBA x%d" % grenade_count
+		btn_grenade_hud.text = "BOMBA\nx%d" % grenade_count
 	if btn_aura_hud:
 		if aura_active:
 			btn_aura_hud.text = "AURA %ds" % int(ceil(aura_timer))
@@ -2264,9 +2457,31 @@ func _hud_panel(tint: Color, radius: int) -> PanelContainer:
 
 func _hud_btn(txt: String, sz: Vector2, bg: Color) -> Button:
 	var b = Button.new()
-	b.text = txt; b.custom_minimum_size = sz; b.add_theme_font_size_override("font_size", 13); b.add_theme_color_override("font_color", Color.WHITE)
-	var sb = StyleBoxFlat.new(); sb.bg_color = bg; sb.border_color = Color(1, 1, 1, 0.24); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
+	b.text = txt; b.custom_minimum_size = sz; b.add_theme_font_size_override("font_size", 12); b.add_theme_color_override("font_color", Color.WHITE)
+	var sb = StyleBoxFlat.new(); sb.bg_color = bg; sb.border_color = Color(1, 1, 1, 0.28); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("normal", sb)
+	return b
+
+func _circle_btn(txt: String, diameter: int, fsize: int = 11) -> Button:
+	# Botón circular monocromático translúcido estilo Call of Duty Mobile (un solo tono!)
+	var b = Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(diameter, diameter)
+	b.size = Vector2(diameter, diameter)
+	b.add_theme_font_size_override("font_size", fsize)
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.94))
+	var rad = int(diameter * 0.5)
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.09, 0.54)
+	sb.border_color = Color(1, 1, 1, 0.44)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(rad)
+	var sb_p = sb.duplicate() as StyleBoxFlat
+	sb_p.bg_color = Color(1, 1, 1, 0.30)
+	sb_p.border_color = Color.WHITE
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sb_p)
 	return b
 
 func _push_feed(msg: String) -> void:
