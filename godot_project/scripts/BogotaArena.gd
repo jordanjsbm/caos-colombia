@@ -742,11 +742,11 @@ func _spawn_bogota_traffic() -> void:
 				"road_coord": float(sp[4]), "is_transmi": false, "can_turn": true, "turn_cd": 1.0, "is_moto": false
 			})
 
-	# 3. Motos urbanas 3D clavadas a su vía vehicular exacta
+	# 3. Motos urbanas 3D clavadas a vías pavimentadas internas (cero zona verde, cero motos quietas!)
 	var moto_specs = [
-		[Vector3(-21.0 + 1.35, 0.04, 4.0), Vector3(0, 0, -1), 9.4, -21.0],
-		[Vector3(32.0, 0.04, 14.0 + 1.35), Vector3(1, 0, 0), 9.8, 14.0],
-		[Vector3(42.0 - 1.35, 0.04, -22.0), Vector3(0, 0, 1), 9.5, 42.0]
+		[Vector3(21.0 + 1.25, 0.04, 4.0), Vector3(0, 0, -1), 9.2, 21.0],
+		[Vector3(32.0, 0.04, 14.0 + 1.25), Vector3(1, 0, 0), 9.6, 14.0],
+		[Vector3(42.0 - 1.25, 0.04, -22.0), Vector3(0, 0, 1), 9.4, 42.0]
 	]
 	for ms in moto_specs:
 		var m = _place_glb(Q_BASE + "moto_3d.glb", ms[0], 0.0, 1.05, false)
@@ -1860,29 +1860,38 @@ func _update_traffic_and_animals(delta: float) -> void:
 				if lat < 2.8 and ahead > stop_min and ahead < stop_max:
 					must_stop = true; break
 
-		# 2. Anti-trancón: SOLO frena si otro vehículo va en el MISMO sentido y MISMO carril delante
+		# 2. COLA REAL con distancia de seguridad (hacen fila detrás del semáforo sin amontonarse JAMÁS!)
+		var hard_stop = false
 		if not must_stop:
 			for j in range(vehicles.size()):
 				if i == j: continue
 				var od: Vector3 = vehicles[j]["dir"]
-				if od.dot(d) < 0.75: continue # Nunca se tranca con tráfico en sentido contrario o perpendicular!
+				if od.dot(d) < 0.85: continue
 				var diff = vehicles[j]["node"].position - vn.position
 				var ahead = diff.dot(d)
 				var lat = abs(diff.z) if is_ew else abs(diff.x)
-				if lat < 1.6 and ahead > 0.5 and ahead < (13.0 if v["is_transmi"] else 6.8):
-					must_stop = true; break
+				var safe_dist = 15.0 if v["is_transmi"] else (5.8 if bool(v.get("is_moto", false)) else 8.8)
+				var min_gap = 12.2 if v["is_transmi"] else (4.2 if bool(v.get("is_moto", false)) else 6.2)
+				if lat < 1.35 and ahead > 0.3 and ahead < safe_dist:
+					must_stop = true
+					if ahead < min_gap:
+						hard_stop = true
+					break
 
-		var target_spd = 0.0 if must_stop else float(v["speed"])
-		v["cur_speed"] = lerpf(float(v.get("cur_speed", v["speed"])), target_spd, delta * 5.5)
+		if hard_stop:
+			v["cur_speed"] = 0.0
+		else:
+			var target_spd = 0.0 if must_stop else float(v["speed"])
+			v["cur_speed"] = lerpf(float(v.get("cur_speed", v["speed"])), target_spd, delta * 7.5)
 		vn.position += d * float(v["cur_speed"]) * delta
 
-		# Mantener SIEMPRE clavado a su vía vehicular exacta (road_coord ± carril derecho)
+		# Mantener SIEMPRE clavado sobre el pavimento (clamp oeste a -22.1 para jamás pisar zona verde!)
 		var rc = float(v.get("road_coord", 14.0))
-		var lo = 1.55 if v["is_transmi"] else lane_off
+		var lo = 1.55 if v["is_transmi"] else 1.25
 		if is_ew:
 			vn.position.z = rc + (lo if d.x > 0 else -lo)
 		else:
-			vn.position.x = rc + (lo if d.z < 0 else -lo)
+			vn.position.x = maxf(-22.1, rc + (lo if d.z < 0 else -lo))
 
 		# 3. Giros limpios de 90° SOLO exactamente sobre una intersección real (con luz VERDE)
 		if bool(v.get("can_turn", false)) and float(v["turn_cd"]) <= 0.0 and (ew_green if is_ew else ns_green):

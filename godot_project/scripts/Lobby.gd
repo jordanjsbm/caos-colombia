@@ -832,7 +832,7 @@ func _build_settings_screen(canvas: CanvasLayer) -> void:
 	var back = _make_wz_btn("< ATRÁS", Vector2(84, 30), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	tr.add_child(back)
-	var tit = Label.new(); tit.text = "   AJUSTES AJUSTES"; tit.add_theme_font_size_override("font_size", 17); tit.add_theme_color_override("font_color", Color("#38bdf8"))
+	var tit = Label.new(); tit.text = "   AJUSTES"; tit.add_theme_font_size_override("font_size", 17); tit.add_theme_color_override("font_color", Color("#38bdf8"))
 	tr.add_child(tit); vb.add_child(tr)
 
 	vb.add_child(_section_lbl("NOMBRE DE USUARIO"))
@@ -869,6 +869,40 @@ func _build_settings_screen(canvas: CanvasLayer) -> void:
 			AudioManager.apply_volumes()
 		)
 		vb.add_child(sl)
+
+	vb.add_child(_section_lbl("ACTUALIZACIONES Y CUENTA (" + GameState.player_id + ")"))
+	var upd_lbl = Label.new()
+	upd_lbl.text = "Version instalada: v" + FirebaseClient.CURRENT_VERSION
+	upd_lbl.add_theme_font_size_override("font_size", 12)
+	upd_lbl.add_theme_color_override("font_color", Color("#fde047"))
+	vb.add_child(upd_lbl)
+
+	var act_sys = HBoxContainer.new()
+	act_sys.add_theme_constant_override("separation", 8)
+	var b_upd = _make_wz_btn("ACTUALIZAR JUEGO", Vector2(180, 34), Color(0.14, 0.62, 0.94, 0.55))
+	b_upd.pressed.connect(func():
+		upd_lbl.text = "Buscando ultima version..."
+		var info = await FirebaseClient.check_for_updates()
+		if info["ok"] and info["has_update"]:
+			upd_lbl.text = "Nueva version v%s disponible! Abriendo descarga..." % info["latest"]
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("window.location.href = window.location.pathname + '?v=' + Date.now();")
+			else:
+				OS.shell_open(str(info["android_url"]))
+		elif info["ok"]:
+			upd_lbl.text = "Ya tienes la ultima version (v%s)." % info["latest"]
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("window.location.reload(true);")
+		else:
+			upd_lbl.text = "No se pudo conectar. Revisa tu internet."
+	)
+	var b_out = _make_wz_btn("CERRAR SESION", Vector2(140, 34), Color(0.85, 0.22, 0.22, 0.45))
+	b_out.pressed.connect(func():
+		GameState.logout()
+		get_tree().change_scene_to_file("res://scenes/AuthScreen.tscn")
+	)
+	act_sys.add_child(b_upd); act_sys.add_child(b_out)
+	vb.add_child(act_sys)
 
 func _build_team_modal(canvas: CanvasLayer) -> void:
 	modal_team = _make_wz_panel(Color(0.04, 0.07, 0.13, 0.94), 10)
@@ -907,12 +941,24 @@ func _build_invite_modal(canvas: CanvasLayer) -> void:
 	bwa.pressed.connect(func(): OS.shell_open(GameState.get_whatsapp_invite_url()); st.text = "[OK] Abriendo WhatsApp...")
 	vb.add_child(bwa)
 	var jr = HBoxContainer.new(); var ji = LineEdit.new(); ji.placeholder_text = "Pegar ID..."; ji.size_flags_horizontal = Control.SIZE_EXPAND_FILL; jr.add_child(ji)
-	var bj = _make_wz_btn("UNIRSE", Vector2(82, 30), Color(1, 1, 1, 0.12))
+	var bj = _make_wz_btn("UNIRSE", Vector2(82, 30), Color(0.14, 0.62, 0.94, 0.55))
 	bj.pressed.connect(func():
 		var code = ji.text.strip_edges().to_upper()
-		if not code.is_empty(): GameState.room_code = code; idl.text = "ID: " + code; st.text = "[OK] Conectado a " + code
+		if code.is_empty(): return
+		st.text = "Conectando a " + code + "..."
+		var r = await FirebaseClient.join_room(code)
+		if r["ok"]:
+			idl.text = "ID: " + GameState.room_code
+			var players = await FirebaseClient.fetch_room_players(GameState.room_code)
+			var names: Array[String] = []
+			for pl in players: names.append(str(pl["name"]))
+			st.text = "[OK] En sala %s (%d jugadores: %s)" % [GameState.room_code, players.size(), ", ".join(names)]
+		else:
+			st.text = r["msg"]
 	)
 	jr.add_child(bj); vb.add_child(jr)
+	# Registrar sala actual en Firestore al abrir el Lobby
+	FirebaseClient.ensure_room_and_presence(GameState.room_code)
 
 func _build_chat_drawer(canvas: CanvasLayer) -> void:
 	chat_drawer = _make_wz_panel(Color(0.04, 0.07, 0.12, 0.86), 8)
@@ -933,6 +979,7 @@ func _send_chat(msg: String) -> void:
 	if c.is_empty(): return
 	GameState.chat_history.append("[%s] %s" % [GameState.player_name, c])
 	chat_log_lbl.text = "\n".join(GameState.chat_history); chat_input.clear()
+	FirebaseClient.send_room_chat(GameState.room_code, GameState.player_name, c)
 
 func _on_track_changed(track_name: String, idx: int, total: int) -> void:
 	if toast_music_lbl:
