@@ -421,17 +421,30 @@ func _build_play_tab(canvas: CanvasLayer) -> void:
 	)
 	sh.add_child(emoji_target_btn)
 
-	for emo in ["", "", "", "FICHAS ", ""]:
-		var eb = _make_wz_btn(emo, Vector2(36, 30), Color(0.18, 0.25, 0.36, 0.65))
+	for em in [
+		["fire", "res://assets/sprites/emotes/emote_fire.png", "Fuego"],
+		["laugh", "res://assets/sprites/emotes/emote_laugh.png", "Risa"],
+		["target", "res://assets/sprites/emotes/emote_target.png", "Objetivo"],
+		["bolt", "res://assets/sprites/emotes/emote_bolt.png", "Rayo"],
+		["crown", "res://assets/sprites/emotes/emote_crown.png", "Rey"]
+	]:
+		var eb = _make_wz_btn("", Vector2(38, 32), Color(0.18, 0.25, 0.36, 0.72))
+		if ResourceLoader.exists(em[1]):
+			eb.icon = load(em[1])
+			eb.expand_icon = true
+			eb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var eid = em[0]; var ename = em[2]
 		eb.pressed.connect(func():
-			hero_main.show_emoji(emo); hero_main.trigger_emote()
+			hero_main.show_emoji(eid); hero_main.trigger_emote()
 			if emoji_to_squad:
-				GameState.chat_history.append("[%s -> Escuadrón] %s" % [GameState.player_name, emo])
+				var line = "[%s -> Escuadron] (%s)" % [GameState.player_name, ename]
+				GameState.chat_history.append(line)
+				FirebaseClient.send_room_chat(GameState.room_code, GameState.player_name, "(Emote: " + ename + ")")
 				if chat_log_lbl: chat_log_lbl.text = "\n".join(GameState.chat_history)
 		)
 		sh.add_child(eb)
 
-	var bc = _make_wz_btn("CHAT CHAT", Vector2(82, 30), Color(0.22, 0.74, 0.97, 0.26))
+	var bc = _make_wz_btn("CHAT", Vector2(78, 32), Color(0.22, 0.74, 0.97, 0.26))
 	bc.pressed.connect(func(): chat_drawer.visible = not chat_drawer.visible)
 	sh.add_child(bc)
 

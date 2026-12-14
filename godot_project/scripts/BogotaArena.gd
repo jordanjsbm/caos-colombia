@@ -669,27 +669,24 @@ func _spawn_ammo_drop_at(pos: Vector3, from_sky: bool = true) -> void:
 	ammo_drops.append({"node": root, "chute": chute_mdl, "smoke": smoke, "falling": from_sky})
 
 func _build_functional_traffic_lights() -> void:
-	# Semáforos reales con luces Verde/Amarillo/Rojo en las intersecciones principales
+	# Luces reales Verde/Amarillo/Rojo montadas DIRECTAMENTE sobre los semáforos bonitos (trafficlight_A.gltf) — cero palos feos!
 	var intersections = [
 		Vector3(-21.0, 0, -14.0), Vector3(21.0, 0, -14.0), Vector3(42.0, 0, -14.0),
 		Vector3(-21.0, 0, 14.0),  Vector3(21.0, 0, 14.0),  Vector3(42.0, 0, 14.0)
 	]
 	for inter in intersections:
-		var post = MeshInstance3D.new()
-		var pm = CylinderMesh.new(); pm.top_radius = 0.09; pm.bottom_radius = 0.11; pm.height = 4.2
-		post.mesh = pm; post.position = inter + Vector3(3.6, 2.1, 3.6)
-		var pmat = StandardMaterial3D.new(); pmat.albedo_color = Color("#1e293b"); pmat.metallic = 0.5
-		post.material_override = pmat; add_child(post)
+		_place_glb(CITY_BASE + "trafficlight_A.gltf", inter + Vector3(3.6, 0.0, 3.6), 180.0, 2.7, false)
+		_place_glb(CITY_BASE + "trafficlight_B.gltf", inter + Vector3(-3.6, 0.0, -3.6), 0.0, 2.7, false)
 
+		var bm = SphereMesh.new(); bm.radius = 0.24
 		var bulb_ew = MeshInstance3D.new()
-		var bm = SphereMesh.new(); bm.radius = 0.28
-		bulb_ew.mesh = bm; bulb_ew.position = inter + Vector3(3.6, 4.25, 3.6)
-		var mat_ew = _emissive(Color("#22c55e"), 4.0)
+		bulb_ew.mesh = bm; bulb_ew.position = inter + Vector3(3.6, 3.65, 3.6)
+		var mat_ew = _emissive(Color("#22c55e"), 4.2)
 		bulb_ew.material_override = mat_ew; add_child(bulb_ew)
 
 		var bulb_ns = MeshInstance3D.new()
-		bulb_ns.mesh = bm; bulb_ns.position = inter + Vector3(-3.6, 4.25, -3.6)
-		var mat_ns = _emissive(Color("#ef4444"), 4.0)
+		bulb_ns.mesh = bm; bulb_ns.position = inter + Vector3(-3.6, 3.65, -3.6)
+		var mat_ns = _emissive(Color("#ef4444"), 4.2)
 		bulb_ns.material_override = mat_ns; add_child(bulb_ns)
 
 		traffic_lights.append({"pos": inter, "mat_ew": mat_ew, "mat_ns": mat_ns})
@@ -1058,10 +1055,18 @@ func _build_hud() -> void:
 
 	var er = HBoxContainer.new()
 	er.add_theme_constant_override("separation", 6)
-	for emo in [["GG", ""], ["JAJA", ""], ["MIRA", ""], ["RAYO", "FICHAS "], ["REY", ""]]:
-		var eb = _hud_btn(emo[0], Vector2(58, 28), Color(1, 1, 1, 0.12))
-		var e_txt = emo[1]
-		eb.pressed.connect(func(): player_hero.show_emoji(e_txt))
+	for em in [
+		["fire", "res://assets/sprites/emotes/emote_fire.png"],
+		["laugh", "res://assets/sprites/emotes/emote_laugh.png"],
+		["target", "res://assets/sprites/emotes/emote_target.png"],
+		["bolt", "res://assets/sprites/emotes/emote_bolt.png"],
+		["crown", "res://assets/sprites/emotes/emote_crown.png"]
+	]:
+		var eb = _hud_btn("", Vector2(40, 32), Color(1, 1, 1, 0.14))
+		if ResourceLoader.exists(em[1]):
+			eb.icon = load(em[1]); eb.expand_icon = true; eb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var eid = em[0]
+		eb.pressed.connect(func(): player_hero.show_emoji(eid))
 		er.add_child(eb)
 	br_v.add_child(er)
 
@@ -1484,13 +1489,18 @@ func _update_player_and_water(delta: float) -> void:
 	player_hero.play_anim("Run_Shoot" if inp.length() > 0.1 else "Idle_Gun_Pointing")
 
 	if not blocked and not is_audit:
-		var mpos = get_viewport().get_mouse_position()
-		var vpsz = get_viewport().get_visible_rect().size
-		var over_hud = (mpos.y < 115 or mpos.y > vpsz.y - 140)
-		if ((not over_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) or touch_firing) and fire_cd <= 0.0:
-			_fire_player_weapon()
-		if not over_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and grenade_cd <= 0.0:
-			_throw_grenade()
+		if GameState.touch_controls_enabled:
+			# En celular (Android / iPhone): JAMÁS disparar al tocar el joystick — SOLO al pulsar el botón DISPARAR!
+			if touch_firing and fire_cd <= 0.0:
+				_fire_player_weapon()
+		else:
+			var mpos = get_viewport().get_mouse_position()
+			var vpsz = get_viewport().get_visible_rect().size
+			var over_hud = (mpos.y < 115 or mpos.y > vpsz.y - 140)
+			if not over_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and fire_cd <= 0.0:
+				_fire_player_weapon()
+			if not over_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and grenade_cd <= 0.0:
+				_throw_grenade()
 
 	if fusion_timer > 0.0:
 		fusion_timer -= delta

@@ -287,20 +287,43 @@ func flash_muzzle(col: Color = Color("#facc15")) -> void:
 		current_anim = "Idle_Gun_Shoot"
 		anim_player.play("Idle_Gun_Shoot", 0.04)
 
-func show_emoji(emoji_text: String) -> void:
+func show_emoji(emoji_id: String) -> void:
+	# Muestra el icono PNG colorido del emote flotando en 3D sobre la cabeza (100% compatible iOS/Android/Web/PC!)
+	var map_tex = {
+		"fire": "res://assets/sprites/emotes/emote_fire.png",
+		"laugh": "res://assets/sprites/emotes/emote_laugh.png",
+		"target": "res://assets/sprites/emotes/emote_target.png",
+		"bolt": "res://assets/sprites/emotes/emote_bolt.png",
+		"crown": "res://assets/sprites/emotes/emote_crown.png"
+	}
+	var path = str(map_tex.get(emoji_id, ""))
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var sp = Sprite3D.new()
+		sp.texture = load(path)
+		sp.pixel_size = 0.011
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.no_depth_test = true
+		sp.position = Vector3(0, 2.30, 0)
+		add_child(sp)
+		var tw = create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(sp, "position:y", 3.35, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sp, "modulate:a", 0.0, 1.35).set_delay(0.45)
+		tw.chain().tween_callback(sp.queue_free)
+		return
 	var lbl = Label3D.new()
-	lbl.text = emoji_text
-	lbl.font_size = 72
+	lbl.text = emoji_id
+	lbl.font_size = 56
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
-	lbl.outline_size = 10
+	lbl.outline_size = 8
 	lbl.position = Vector3(0, 2.25, 0)
 	add_child(lbl)
-	var tw = create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(lbl, "position:y", 3.25, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lbl, "modulate:a", 0.0, 1.3).set_delay(0.45)
-	tw.chain().tween_callback(lbl.queue_free)
+	var tw2 = create_tween()
+	tw2.set_parallel(true)
+	tw2.tween_property(lbl, "position:y", 3.25, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(lbl, "modulate:a", 0.0, 1.3).set_delay(0.45)
+	tw2.chain().tween_callback(lbl.queue_free)
 
 func play_anim(wanted: String) -> void:
 	if not anim_player: return

@@ -97,15 +97,21 @@ func _process(_delta: float) -> void:
 
 func toggle_mic() -> bool:
 	mic_enabled = not mic_enabled
-	if mic_enabled and mic_player == null:
-		if OS.has_feature("android"):
-			OS.request_permissions()
-		_setup_microphone()
-	if mic_player:
-		if mic_enabled:
-			if not mic_player.playing: mic_player.play()
-		else:
-			if mic_player.playing: mic_player.stop()
+	if OS.has_feature("web"):
+		var js = "window.CaosVoice && window.CaosVoice.connect('%s','%s',%s);" % [
+			GameState.room_code, GameState.player_id, "false" if mic_enabled else "true"
+		]
+		JavaScriptBridge.eval(js)
+	else:
+		if mic_enabled and mic_player == null:
+			if OS.has_feature("android"):
+				OS.request_permissions()
+			_setup_microphone()
+		if mic_player:
+			if mic_enabled:
+				if not mic_player.playing: mic_player.play()
+			else:
+				if mic_player.playing: mic_player.stop()
 	mic_state_changed.emit(mic_enabled)
 	return mic_enabled
 
