@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bqfipqlbkmqmr"
+path="res://.godot/imported/car_hatchback_wheel_rear_left.obj-c783daeb11a8d098cf1594587c16e76d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/car_hatchback_wheel_rear_left.obj-c783daeb11a8d098cf1594587c16e76d.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/car_hatchback_wheel_rear_left.obj"
+dest_files=["res://.godot/imported/car_hatchback_wheel_rear_left.obj-c783daeb11a8d098cf1594587c16e76d.mesh", "res://.godot/imported/car_hatchback_wheel_rear_left.obj-c783daeb11a8d098cf1594587c16e76d.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bc28p62jcyb1e"
+path="res://.godot/imported/building_H_withoutBase.obj-a969371bdb5928aaa36756d9d38dd9b1.mesh"
+
+[deps]
+
+files=["res://.godot/imported/building_H_withoutBase.obj-a969371bdb5928aaa36756d9d38dd9b1.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/building_H_withoutBase.obj"
+dest_files=["res://.godot/imported/building_H_withoutBase.obj-a969371bdb5928aaa36756d9d38dd9b1.mesh", "res://.godot/imported/building_H_withoutBase.obj-a969371bdb5928aaa36756d9d38dd9b1.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

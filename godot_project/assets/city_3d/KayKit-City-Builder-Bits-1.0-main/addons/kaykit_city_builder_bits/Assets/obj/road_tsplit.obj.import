@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://58lqk0wyn85p"
+path="res://.godot/imported/road_tsplit.obj-0745181ef58908ceab56a7f0be4b9b9a.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road_tsplit.obj-0745181ef58908ceab56a7f0be4b9b9a.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/road_tsplit.obj"
+dest_files=["res://.godot/imported/road_tsplit.obj-0745181ef58908ceab56a7f0be4b9b9a.mesh", "res://.godot/imported/road_tsplit.obj-0745181ef58908ceab56a7f0be4b9b9a.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

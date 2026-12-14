@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bdgutprkob2nv"
+path="res://.godot/imported/car_taxi_wheel_front_left.obj-f80fac0fbc066d4ab42adee47f469bbf.mesh"
+
+[deps]
+
+files=["res://.godot/imported/car_taxi_wheel_front_left.obj-f80fac0fbc066d4ab42adee47f469bbf.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/car_taxi_wheel_front_left.obj"
+dest_files=["res://.godot/imported/car_taxi_wheel_front_left.obj-f80fac0fbc066d4ab42adee47f469bbf.mesh", "res://.godot/imported/car_taxi_wheel_front_left.obj-f80fac0fbc066d4ab42adee47f469bbf.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

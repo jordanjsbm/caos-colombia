@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dhhecu3v1qxs0"
+path="res://.godot/imported/road_corner_curved.obj-28fe16f0e155172d7610fabcfc6d9b4b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road_corner_curved.obj-28fe16f0e155172d7610fabcfc6d9b4b.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/road_corner_curved.obj"
+dest_files=["res://.godot/imported/road_corner_curved.obj-28fe16f0e155172d7610fabcfc6d9b4b.mesh", "res://.godot/imported/road_corner_curved.obj-28fe16f0e155172d7610fabcfc6d9b4b.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

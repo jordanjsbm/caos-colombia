@@ -1,0 +1,61 @@
+name: Compilar iOS IPA (CAOS COLOMBIA)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Godot 4.3 macOS y plantillas iOS
+        run: |
+          mkdir -p ~/godot_tools
+          curl -L --fail -o ~/godot_tools/godot.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_macos.universal.zip
+          unzip -q ~/godot_tools/godot.zip -d ~/godot_tools
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          curl -L --fail -o ~/godot_tools/templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          unzip -q ~/godot_tools/templates.tpz -d ~/godot_tools/tpl_tmp
+          mv ~/godot_tools/tpl_tmp/templates/* "$HOME/Library/Application Support/Godot/export_templates/4.3.stable/"
+
+      - name: Importar recursos y exportar proyecto Xcode desde Godot 4.3
+        run: |
+          GODOT="$HOME/godot_tools/Godot.app/Contents/MacOS/Godot"
+          mkdir -p ios_build
+          "$GODOT" --headless --path godot_project --import --quit || true
+          "$GODOT" --headless --path godot_project --export-release "iOS" "../ios_build/CaosColombia.xcodeproj"
+
+      - name: Compilar app nativa ARM64 con Xcode y empaquetar .IPA
+        run: |
+          cd ios_build
+          xcodebuild \
+            -project CaosColombia.xcodeproj \
+            -scheme CaosColombia \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/build_out" \
+            build
+          mkdir -p Payload
+          cp -R build_out/CaosColombia.app Payload/
+          zip -qr CaosColombia-v0.1.ipa Payload
+          ls -lh CaosColombia-v0.1.ipa
+
+      - name: Subir CaosColombia-v0.1.ipa al Release v0.1
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1
+          files: ios_build/CaosColombia-v0.1.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

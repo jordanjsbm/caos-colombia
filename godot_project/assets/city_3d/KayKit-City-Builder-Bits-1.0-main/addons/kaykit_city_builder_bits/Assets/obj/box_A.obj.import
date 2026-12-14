@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://vh0phsqsw71g"
+path="res://.godot/imported/box_A.obj-12408f8caf52674553a1455cba15f3dd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/box_A.obj-12408f8caf52674553a1455cba15f3dd.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/box_A.obj"
+dest_files=["res://.godot/imported/box_A.obj-12408f8caf52674553a1455cba15f3dd.mesh", "res://.godot/imported/box_A.obj-12408f8caf52674553a1455cba15f3dd.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

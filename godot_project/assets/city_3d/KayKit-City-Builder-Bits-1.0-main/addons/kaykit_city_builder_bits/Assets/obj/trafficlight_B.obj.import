@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://defr1o1j06d1"
+path="res://.godot/imported/trafficlight_B.obj-dc436906e503591b1b6fcc359888cc1d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/trafficlight_B.obj-dc436906e503591b1b6fcc359888cc1d.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/trafficlight_B.obj"
+dest_files=["res://.godot/imported/trafficlight_B.obj-dc436906e503591b1b6fcc359888cc1d.mesh", "res://.godot/imported/trafficlight_B.obj-dc436906e503591b1b6fcc359888cc1d.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

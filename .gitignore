@@ -1,0 +1,12 @@
+# Carpetas pesadas locales que NO se suben al repo de GitHub
+tools/
+releases/
+ios_build/
+firebase_public/play/
+godot_project/.godot/
+godot_project/audit_*.png
+node_modules/
+*.tpz
+*.apk
+*.ipa
+*.keystore

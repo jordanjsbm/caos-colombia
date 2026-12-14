@@ -1,0 +1,13 @@
+{
+  "id": "iron_colombia",
+  "name": "Armadura Cyber",
+  "unlock_tokens": 4,
+  "hair_style": "Casco Cyber",
+  "outfit_style": "Armadura Reactor",
+  "jetpack_type": "Láser",
+  "primary_color": "#b91c1c",
+  "secondary_color": "#facc15",
+  "hair_color": "#facc15",
+  "aura_color": "#38e8ff",
+  "skin_color": "#e8b896"
+}

@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomCode": {
+        ".read": true,
+        ".write": true,
+        "players": {
+          "$playerId": {
+            ".validate": "newData.hasChildren(['name', 'x', 'y', 'z'])"
+          }
+        },
+        "chat": {
+          "$msgId": {
+            ".validate": "newData.hasChildren(['sender', 'text']) && newData.child('text').isString() && newData.child('text').val().length <= 240"
+          }
+        },
+        "signals": {
+          ".read": true,
+          ".write": true
+        }
+      }
+    }
+  }
+}

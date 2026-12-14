@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://by3twys31eejn"
+path="res://.godot/imported/car_stationwagon_wheel_front_left.obj-19e86f883ddf81a7933650d0a830ba2e.mesh"
+
+[deps]
+
+files=["res://.godot/imported/car_stationwagon_wheel_front_left.obj-19e86f883ddf81a7933650d0a830ba2e.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/car_stationwagon_wheel_front_left.obj"
+dest_files=["res://.godot/imported/car_stationwagon_wheel_front_left.obj-19e86f883ddf81a7933650d0a830ba2e.mesh", "res://.godot/imported/car_stationwagon_wheel_front_left.obj-19e86f883ddf81a7933650d0a830ba2e.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

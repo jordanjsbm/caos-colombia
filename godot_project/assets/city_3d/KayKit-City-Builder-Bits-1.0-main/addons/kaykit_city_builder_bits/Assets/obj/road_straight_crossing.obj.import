@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://by43dvyj7fssc"
+path="res://.godot/imported/road_straight_crossing.obj-5aaed6ba3b74ddf8069d024922c6765d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road_straight_crossing.obj-5aaed6ba3b74ddf8069d024922c6765d.mesh"]
+
+source_file="res://assets/city_3d/KayKit-City-Builder-Bits-1.0-main/addons/kaykit_city_builder_bits/Assets/obj/road_straight_crossing.obj"
+dest_files=["res://.godot/imported/road_straight_crossing.obj-5aaed6ba3b74ddf8069d024922c6765d.mesh", "res://.godot/imported/road_straight_crossing.obj-5aaed6ba3b74ddf8069d024922c6765d.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

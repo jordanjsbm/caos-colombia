@@ -1,0 +1,364 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model - CAOS COLOMBIA (Proyecto: caos-colombia)
+// ===============================================================
+//
+// Cliente: Godot 4 mediante REST API directa sobre Cloud Firestore.
+// Reglas permanentes (sin expiración temporal) con validación estricta
+// de esquema, tipos, inmutabilidad y límites de tamaño anti-DoS.
+//
+// 1. Collection: accounts
+//    Document ID: {username} (minúsculas, ^[a-z0-9_-]{3,32}$)
+//    Fields:
+//      - username: string (required, 3..32, igual al docId, inmutable)
+//      - player_id: string (required, 4..24, ej. #BOG-1234, inmutable)
+//      - password_hash: string (required, 16..256)
+//      - secret_question: string (required, 1..160)
+//      - secret_answer_hash: string (required, 16..256)
+//      - secret_hint: string (required, 0..160)
+//      - backup_code_hash: string (required, 16..256)
+//      - profile: map (required, <= 32 claves; nivel, fichas, customization, stats)
+//      - updated_at: int (>= 0) o timestamp (required)
+//
+// 2. Collection: rooms
+//    Document ID: {roomCode} (^[A-Za-z0-9_-]{4,16}$)
+//    Fields:
+//      - code: string (required, 4..16, igual al docId, inmutable)
+//      - host_id: string (required, 1..64)
+//      - host_name: string (optional, 1..40)
+//      - mode: string (optional, 1..40)
+//      - status: string (optional, 1..32)
+//      - map: string (optional, 1..40)
+//      - max_players: int (optional, 1..32)
+//      - kill_limit: int (optional, 0..500)
+//      - time_limit: int (optional, 0..120)
+//      - settings: map (optional, <= 20 claves)
+//      - created_at: int (>= 0) o timestamp (optional)
+//      - updated_at: int (>= 0) o timestamp (optional)
+//
+// 3. Subcollection: rooms/{roomCode}/players
+//    Document ID: {playerId} (^[A-Za-z0-9_#-]{1,64}$)
+//    Fields:
+//      - name: string (required, 1..40)
+//      - player_id: string (optional, 1..64)
+//      - x, y, z, rot_y: number (optional)
+//      - hp: number (optional, 0..1000)
+//      - kills, deaths, score: int (optional, 0..100000)
+//      - team, weapon, state: string (optional, 0..40)
+//      - ready, alive, speaking: bool (optional)
+//      - customization: map (optional, <= 20 claves)
+//      - updated_at: int (>= 0) o timestamp (optional)
+//
+// 4. Subcollection: rooms/{roomCode}/messages
+//    Document ID: {msgId} (^[A-Za-z0-9_-]{1,64}$)
+//    Fields:
+//      - sender: string (required, 1..40)
+//      - text: string (required, 1..240)
+//      - sender_id: string (optional, 1..64)
+//      - team: string (optional, 0..32)
+//      - created_at: int (>= 0) o timestamp (optional)
+//
+// 5. Subcollection: rooms/{roomCode}/signals
+//    Document ID: {sigId} (^[A-Za-z0-9_-]{1,64}$)
+//    Fields:
+//      - from: string (required, 1..64)
+//      - to: string (required, 1..64)
+//      - type: string (required, enum: offer|answer|ice|candidate|hangup|ping)
+//      - sdp: string (optional, 0..16000)
+//      - candidate: string (0..2048) o map (<= 10 claves) (optional)
+//      - payload: string (optional, 0..16000)
+//      - created_at: int (>= 0) o timestamp (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isValidOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidTimestampOrEpoch(val) {
+      return val is timestamp || (val is int && val >= 0 && val <= 4102444800000);
+    }
+
+    function isValidOptionalTimestampOrEpoch(data, field) {
+      return !(field in data) || isValidTimestampOrEpoch(data[field]);
+    }
+
+    function isValidMapSize(val, maxKeys) {
+      return val is map && val.size() <= maxKeys;
+    }
+
+    function isValidOptionalMapSize(data, field, maxKeys) {
+      return !(field in data) || isValidMapSize(data[field], maxKeys);
+    }
+
+    function isValidUsernameId(username) {
+      return username is string && username.matches('^[a-z0-9_-]{3,32}$');
+    }
+
+    function isValidRoomCode(roomCode) {
+      return roomCode is string && roomCode.matches('^[A-Za-z0-9_-]{4,16}$');
+    }
+
+    function isValidEntityId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_#-]{1,64}$');
+    }
+
+    function roomExists(roomCode) {
+      return exists(/databases/$(database)/documents/rooms/$(roomCode));
+    }
+
+    // ===============================================================
+    // Domain Validators (Usados en CREATE y UPDATE)
+    // ===============================================================
+
+    function isValidAccount(data, username) {
+      let allowedFields = [
+        'username',
+        'player_id',
+        'password_hash',
+        'secret_question',
+        'secret_answer_hash',
+        'secret_hint',
+        'backup_code_hash',
+        'profile',
+        'updated_at'
+      ];
+      return hasRequiredFields(data, allowedFields) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidUsernameId(username) &&
+        data.username == username &&
+        isValidString(data.player_id, 4, 24) &&
+        isValidString(data.password_hash, 16, 256) &&
+        isValidString(data.secret_question, 1, 160) &&
+        isValidString(data.secret_answer_hash, 16, 256) &&
+        isValidString(data.secret_hint, 0, 160) &&
+        isValidString(data.backup_code_hash, 16, 256) &&
+        isValidMapSize(data.profile, 32) &&
+        isValidTimestampOrEpoch(data.updated_at);
+    }
+
+    function isValidRoom(data, roomCode) {
+      let allowedFields = [
+        'code',
+        'host_id',
+        'host_name',
+        'mode',
+        'status',
+        'map',
+        'max_players',
+        'kill_limit',
+        'time_limit',
+        'settings',
+        'created_at',
+        'updated_at'
+      ];
+      return hasRequiredFields(data, ['code', 'host_id']) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidRoomCode(roomCode) &&
+        data.code == roomCode &&
+        isValidString(data.host_id, 1, 64) &&
+        isValidOptionalString(data, 'host_name', 1, 40) &&
+        isValidOptionalString(data, 'mode', 1, 40) &&
+        isValidOptionalString(data, 'status', 1, 32) &&
+        isValidOptionalString(data, 'map', 1, 40) &&
+        isValidOptionalIntRange(data, 'max_players', 1, 32) &&
+        isValidOptionalIntRange(data, 'kill_limit', 0, 500) &&
+        isValidOptionalIntRange(data, 'time_limit', 0, 120) &&
+        isValidOptionalMapSize(data, 'settings', 20) &&
+        isValidOptionalTimestampOrEpoch(data, 'created_at') &&
+        isValidOptionalTimestampOrEpoch(data, 'updated_at');
+    }
+
+    function isValidRoomPlayer(data) {
+      let allowedFields = [
+        'name',
+        'player_id',
+        'x',
+        'y',
+        'z',
+        'rot_y',
+        'hp',
+        'kills',
+        'deaths',
+        'score',
+        'team',
+        'weapon',
+        'state',
+        'ready',
+        'alive',
+        'speaking',
+        'customization',
+        'updated_at'
+      ];
+      return hasRequiredFields(data, ['name']) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidString(data.name, 1, 40) &&
+        isValidOptionalString(data, 'player_id', 1, 64) &&
+        isValidOptionalNumber(data, 'x') &&
+        isValidOptionalNumber(data, 'y') &&
+        isValidOptionalNumber(data, 'z') &&
+        isValidOptionalNumber(data, 'rot_y') &&
+        (!('hp' in data) || (data.hp is number && data.hp >= 0 && data.hp <= 1000)) &&
+        isValidOptionalIntRange(data, 'kills', 0, 100000) &&
+        isValidOptionalIntRange(data, 'deaths', 0, 100000) &&
+        isValidOptionalIntRange(data, 'score', 0, 100000) &&
+        isValidOptionalString(data, 'team', 0, 40) &&
+        isValidOptionalString(data, 'weapon', 0, 40) &&
+        isValidOptionalString(data, 'state', 0, 40) &&
+        isValidOptionalBool(data, 'ready') &&
+        isValidOptionalBool(data, 'alive') &&
+        isValidOptionalBool(data, 'speaking') &&
+        isValidOptionalMapSize(data, 'customization', 20) &&
+        isValidOptionalTimestampOrEpoch(data, 'updated_at');
+    }
+
+    function isValidRoomMessage(data) {
+      let allowedFields = [
+        'sender',
+        'text',
+        'sender_id',
+        'team',
+        'created_at'
+      ];
+      return hasRequiredFields(data, ['sender', 'text']) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidString(data.sender, 1, 40) &&
+        isValidString(data.text, 1, 240) &&
+        isValidOptionalString(data, 'sender_id', 1, 64) &&
+        isValidOptionalString(data, 'team', 0, 32) &&
+        isValidOptionalTimestampOrEpoch(data, 'created_at');
+    }
+
+    function isValidRoomSignal(data) {
+      let allowedFields = [
+        'from',
+        'to',
+        'type',
+        'sdp',
+        'candidate',
+        'payload',
+        'created_at'
+      ];
+      let validTypes = ['offer', 'answer', 'ice', 'candidate', 'hangup', 'ping'];
+      return hasRequiredFields(data, ['from', 'to', 'type']) &&
+        hasOnlyAllowedFields(data, allowedFields) &&
+        isValidString(data.from, 1, 64) &&
+        isValidString(data.to, 1, 64) &&
+        data.type is string && data.type in validTypes &&
+        isValidOptionalString(data, 'sdp', 0, 16000) &&
+        (!('candidate' in data) ||
+          isValidString(data.candidate, 0, 2048) ||
+          isValidMapSize(data.candidate, 10)) &&
+        isValidOptionalString(data, 'payload', 0, 16000) &&
+        isValidOptionalTimestampOrEpoch(data, 'created_at');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Cuentas de jugador (lectura puntual por username, sin listar colección)
+    match /accounts/{username} {
+      allow get: if isValidUsernameId(username);
+      allow list: if false;
+      allow create: if isValidAccount(request.resource.data, username);
+      allow update: if isValidAccount(request.resource.data, username) &&
+        areImmutableFieldsUnchanged(['username', 'player_id']);
+      allow delete: if false;
+    }
+
+    // 2. Salas privadas de juego (sin listado global)
+    match /rooms/{roomCode} {
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+      allow create: if isValidRoom(request.resource.data, roomCode);
+      allow update: if isValidRoom(request.resource.data, roomCode) &&
+        areImmutableFieldsUnchanged(['code']);
+      allow delete: if false;
+
+      // 3a. Sincronización de jugadores dentro de la sala
+      match /players/{playerId} {
+        allow read: if isValidRoomCode(roomCode) && roomExists(roomCode);
+        allow create: if isValidRoomCode(roomCode) &&
+          isValidEntityId(playerId) &&
+          roomExists(roomCode) &&
+          isValidRoomPlayer(request.resource.data);
+        allow update: if isValidRoomCode(roomCode) &&
+          isValidEntityId(playerId) &&
+          roomExists(roomCode) &&
+          isValidRoomPlayer(request.resource.data);
+        allow delete: if isValidRoomCode(roomCode) &&
+          isValidEntityId(playerId) &&
+          roomExists(roomCode);
+      }
+
+      // 3b. Chat de texto de la sala (mensajes inmutables)
+      match /messages/{msgId} {
+        allow read: if isValidRoomCode(roomCode) && roomExists(roomCode);
+        allow create: if isValidRoomCode(roomCode) &&
+          isValidEntityId(msgId) &&
+          roomExists(roomCode) &&
+          isValidRoomMessage(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // 3c. Señalización WebRTC para voz en vivo
+      match /signals/{sigId} {
+        allow read: if isValidRoomCode(roomCode) && roomExists(roomCode);
+        allow create: if isValidRoomCode(roomCode) &&
+          isValidEntityId(sigId) &&
+          roomExists(roomCode) &&
+          isValidRoomSignal(request.resource.data);
+        allow update: if isValidRoomCode(roomCode) &&
+          isValidEntityId(sigId) &&
+          roomExists(roomCode) &&
+          isValidRoomSignal(request.resource.data);
+        allow delete: if isValidRoomCode(roomCode) &&
+          isValidEntityId(sigId) &&
+          roomExists(roomCode);
+      }
+    }
+
+    // 4. Denegar cualquier otra ruta por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
