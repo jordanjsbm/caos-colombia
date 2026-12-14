@@ -30,6 +30,11 @@ var faded_occluder: Node3D = null
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_firing: bool = false
 var touch_jumping: bool = false
+var joy_touch_id: int = -1
+var cam_touch_id: int = -1
+var joy_center_pos: Vector2 = Vector2(138, 565)
+var joy_knob_offset: Vector2 = Vector2.ZERO
+var joy_ctrl: Control
 
 # Estado del jugador
 var hp: float = 100.0
@@ -155,8 +160,8 @@ func _ready() -> void:
 		AudioManager.start_match_intro_then_ambient()
 		var k_txt = "%d Bajas" % GameState.match_kill_limit if GameState.match_kill_limit > 0 else "Libre"
 		var t_txt = "%d Min" % GameState.match_time_limit if GameState.match_time_limit > 0 else "Sin tiempo"
-		_push_feed("📍 %s · %s · %s · [V] Aura · [R] Recargar · [G] Granada" % [GameState.match_mode, k_txt, t_txt])
-		_push_feed("📦 ¡Cajas Secretas desplegadas! Sigue los haces dorados en el cielo para conseguir JETPACK.")
+		_push_feed(" %s · %s · %s · [V] Aura · [R] Recargar · [G] Granada" % [GameState.match_mode, k_txt, t_txt])
+		_push_feed(" ¡Cajas Secretas desplegadas! Sigue los haces dorados en el cielo para conseguir JETPACK.")
 	else:
 		# Captura 1: Ciudad ampliada + zoom cercano + árboles limpios + humano modular con rifle en mano
 		player.position = Vector3(-2.0, 0.2, 6.0)
@@ -409,7 +414,7 @@ func _build_andean_forest_and_lake() -> void:
 		_place_glb(Q_BASE + "Rock_Moss_1.glb", rpos, randf_range(0, 360), 1.35, true)
 
 	var f_lbl = Label3D.new()
-	f_lbl.text = "🌲 BOSQUE ANDINO"
+	f_lbl.text = " BOSQUE ANDINO"
 	f_lbl.font_size = 38; f_lbl.outline_size = 8; f_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	f_lbl.position = Vector3(-56.0, 5.5, -22.0)
 	add_child(f_lbl)
@@ -484,7 +489,7 @@ func _build_andean_forest_and_lake() -> void:
 				if sb: _make_double_sided(sb)
 
 	var l_lbl = Label3D.new()
-	l_lbl.text = "💧 GRAN LAGO ANDINO"
+	l_lbl.text = " GRAN LAGO ANDINO"
 	l_lbl.font_size = 38; l_lbl.outline_size = 8; l_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l_lbl.position = Vector3(LAKE_CENTER.x, 4.4, LAKE_CENTER.z)
 	add_child(l_lbl)
@@ -507,7 +512,7 @@ func _spawn_player_and_camera() -> void:
 
 	# Marcador X-Ray visible a través de edificios cuando uno te tapa
 	xray_marker = Label3D.new()
-	xray_marker.text = "▼ " + GameState.player_name
+	xray_marker.text = "v " + GameState.player_name
 	xray_marker.font_size = 34
 	xray_marker.outline_size = 8
 	xray_marker.modulate = Color("#38bdf8")
@@ -555,10 +560,10 @@ func _spawn_player_and_camera() -> void:
 func _spawn_3d_animals_and_crates() -> void:
 	# 1. Animales 3D REALES a TAMAÑO PROPORCIONAL AL HUMANO, semiescondidos en el Bosque y Gran Lago
 	var specs = [
-		{"id": "condor", "name": "🦅 AVE ANDINA (VUELO)", "pos": Vector3(-52.0, 0.15, -28.0), "glb": Q_BASE + "animal_condor_stag.glb", "col": Color("#facc15"), "scl": 0.42},
-		{"id": "jaguar", "name": "🐆 JAGUAR TURBO", "pos": Vector3(-60.0, 0.15, -16.0), "glb": Q_BASE + "animal_jaguar.glb", "col": Color("#f97316"), "scl": 0.44},
-		{"id": "oso", "name": "🐻 OSO DE ANTEOJOS", "pos": Vector3(-42.0, 0.15, -18.0), "glb": Q_BASE + "animal_oso.glb", "col": Color("#ef4444"), "scl": 0.45},
-		{"id": "delfin", "name": "🐬 DELFÍN ROSADO", "pos": Vector3(LAKE_CENTER.x + 2.0, 0.55, LAKE_CENTER.z), "glb": Q_BASE + "animal_delfin.glb", "col": Color("#f472b6"), "scl": 0.30}
+		{"id": "condor", "name": " AVE ANDINA (VUELO)", "pos": Vector3(-52.0, 0.15, -28.0), "glb": Q_BASE + "animal_condor_stag.glb", "col": Color("#facc15"), "scl": 0.42},
+		{"id": "jaguar", "name": " JAGUAR TURBO", "pos": Vector3(-60.0, 0.15, -16.0), "glb": Q_BASE + "animal_jaguar.glb", "col": Color("#f97316"), "scl": 0.44},
+		{"id": "oso", "name": " OSO DE ANTEOJOS", "pos": Vector3(-42.0, 0.15, -18.0), "glb": Q_BASE + "animal_oso.glb", "col": Color("#ef4444"), "scl": 0.45},
+		{"id": "delfin", "name": " DELFÍN ROSADO", "pos": Vector3(LAKE_CENTER.x + 2.0, 0.55, LAKE_CENTER.z), "glb": Q_BASE + "animal_delfin.glb", "col": Color("#f472b6"), "scl": 0.30}
 	]
 	for sp in specs:
 		var root = Node3D.new()
@@ -605,7 +610,7 @@ func _spawn_3d_animals_and_crates() -> void:
 		beam.material_override = bmat
 		root.add_child(beam)
 		var lbl = Label3D.new()
-		lbl.text = "📦 CAJA SECRETA\n(Rómpela → JETPACK)"
+		lbl.text = " CAJA SECRETA\n(Rómpela -> JETPACK)"
 		lbl.font_size = 24; lbl.outline_size = 6
 		lbl.modulate = Color("#fde047")
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -656,7 +661,7 @@ func _spawn_ammo_drop_at(pos: Vector3, from_sky: bool = true) -> void:
 	root.add_child(smoke)
 
 	var lbl = Label3D.new()
-	lbl.text = "📦 SUMINISTRO +60 BALAS"
+	lbl.text = " SUMINISTRO +60 BALAS"
 	lbl.font_size = 20; lbl.outline_size = 5; lbl.modulate = Color("#86efac")
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.position = Vector3(0, 1.35, 0)
 	root.add_child(lbl)
@@ -693,8 +698,8 @@ func _spawn_bogota_traffic() -> void:
 	# 1. DOS TransMilenios 3D en carriles SEPARADOS (derecha de la vía) por la Av. Caracas (Z = -14)
 	# Este (+X) va por Z = -12.45; Oeste (-X) va por Z = -15.55 — JAMÁS chocan de frente!
 	var tm_configs = [
-		[Vector3(-12.0, 0.04, -12.45), -90.0, Vector3(1, 0, 0), "🚌 TRANSMILENIO · SUR→NORTE"],
-		[Vector3(44.0, 0.04, -15.55), 90.0, Vector3(-1, 0, 0), "🚌 TRANSMILENIO · NORTE→SUR"]
+		[Vector3(-12.0, 0.04, -12.45), -90.0, Vector3(1, 0, 0), " TRANSMILENIO · SUR->NORTE"],
+		[Vector3(44.0, 0.04, -15.55), 90.0, Vector3(-1, 0, 0), " TRANSMILENIO · NORTE->SUR"]
 	]
 	for tmc in tm_configs:
 		var tm_root = Node3D.new()
@@ -832,7 +837,7 @@ func _spawn_surprise_boss() -> void:
 	# Cambio dramático de iluminación al llegar el Evento Sorpresa del Jefe
 	if sun: sun.light_color = Color("#fca5a5")
 	AudioManager.play_sfx("boss_roar", 0.90, 0.98, -2.0)
-	_push_feed("🚨 ¡EVENTO SORPRESA! Apareció %s — ¡Derrótalo por Núcleo de Poder + Fichas!" % GameState.boss_nickname)
+	_push_feed(" ¡EVENTO SORPRESA! Apareció %s — ¡Derrótalo por Núcleo de Poder + Fichas!" % GameState.boss_nickname)
 	if boss_hud: boss_hud.visible = true
 
 func _find_anim_in(n: Node) -> AnimationPlayer:
@@ -866,44 +871,44 @@ func _build_hud() -> void:
 	var top_bar_btns = HBoxContainer.new()
 	top_bar_btns.add_theme_constant_override("separation", 6)
 	var pl = Label.new()
-	pl.text = "● %s" % GameState.player_name
+	pl.text = GameState.player_name
 	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pl.add_theme_font_size_override("font_size", 13)
+	pl.add_theme_font_size_override("font_size", 16)
 	pl.add_theme_color_override("font_color", Color("#f8fafc"))
 	top_bar_btns.add_child(pl)
-	btn_mic_hud = _hud_btn("🎤 OFF", Vector2(62, 22), Color(0.85, 0.25, 0.25, 0.45))
+	btn_mic_hud = _hud_btn("MIC OFF", Vector2(78, 28), Color(0.85, 0.25, 0.25, 0.55))
 	btn_mic_hud.pressed.connect(func(): AudioManager.toggle_mic())
 	top_bar_btns.add_child(btn_mic_hud)
 	tl_v.add_child(top_bar_btns)
 
-	hp_bar = _styled_bar(Color("#f8fafc"), 8)
+	hp_bar = _styled_bar(Color("#f8fafc"), 10)
 	hp_bar.max_value = max_hp; hp_bar.value = hp
 	tl_v.add_child(hp_bar)
-	fuel_bar = _styled_bar(Color("#38bdf8"), 6)
+	fuel_bar = _styled_bar(Color("#38bdf8"), 7)
 	fuel_bar.max_value = 100.0; fuel_bar.value = 100.0
 	fuel_bar.visible = false
 	tl_v.add_child(fuel_bar)
-	oxy_bar = _styled_bar(Color("#06b6d4"), 6)
+	oxy_bar = _styled_bar(Color("#06b6d4"), 7)
 	oxy_bar.max_value = 100.0; oxy_bar.value = 100.0
 	oxy_bar.visible = false
 	tl_v.add_child(oxy_bar)
 
 	flight_lbl = Label.new()
-	flight_lbl.text = "🔒 Vuelo: Rompe Caja Secreta o captura Ave"
-	flight_lbl.add_theme_font_size_override("font_size", 10)
+	flight_lbl.text = "Vuelo: Rompe Caja Secreta o captura Ave"
+	flight_lbl.add_theme_font_size_override("font_size", 12)
 	flight_lbl.add_theme_color_override("font_color", Color("#cbd5e1"))
 	tl_v.add_child(flight_lbl)
 
 	var util_row = HBoxContainer.new()
-	util_row.add_theme_constant_override("separation", 5)
-	var btn_back = _hud_btn("☰ SALIR", Vector2(74, 24), Color(1, 1, 1, 0.10))
+	util_row.add_theme_constant_override("separation", 6)
+	var btn_back = _hud_btn("SALIR", Vector2(74, 30), Color(1, 1, 1, 0.14))
 	btn_back.pressed.connect(func(): modal_exit.visible = true)
-	var btn_mute = _hud_btn("🔇" if AudioManager.music_muted else "🔊", Vector2(36, 24), Color(1, 1, 1, 0.10))
+	var btn_mute = _hud_btn("MUDO" if AudioManager.music_muted else "AUDIO", Vector2(68, 30), Color(1, 1, 1, 0.14))
 	btn_mute.pressed.connect(func():
 		var m = AudioManager.toggle_mute()
-		btn_mute.text = "🔇" if m else "🔊"
+		btn_mute.text = "MUDO" if m else "AUDIO"
 	)
-	var btn_chat_hud = _hud_btn("💬 CHAT [T]", Vector2(88, 24), Color(1, 1, 1, 0.10))
+	var btn_chat_hud = _hud_btn("CHAT", Vector2(68, 30), Color(1, 1, 1, 0.14))
 	btn_chat_hud.pressed.connect(func(): chat_panel.visible = not chat_panel.visible)
 	util_row.add_child(btn_back); util_row.add_child(btn_mute); util_row.add_child(btn_chat_hud)
 	tl_v.add_child(util_row)
@@ -947,7 +952,7 @@ func _build_hud() -> void:
 	bh_v.add_child(boss_bar)
 
 	boundary_lbl = Label.new()
-	boundary_lbl.text = "🔒 ZONA BLOQUEADA · Próximo mapa de Colombia por desbloquear"
+	boundary_lbl.text = "[BLOQ] ZONA BLOQUEADA · Próximo mapa de Colombia por desbloquear"
 	boundary_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boundary_lbl.add_theme_font_size_override("font_size", 12)
 	boundary_lbl.add_theme_color_override("font_color", Color("#facc15"))
@@ -1013,49 +1018,50 @@ func _build_hud() -> void:
 	killfeed_lbl.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98, 0.92))
 	canvas.add_child(killfeed_lbl)
 
-	# 4. Abajo-Derecha: Panel táctil estilo Call of Duty Mobile (botones blanquitos translúcidos, SIN textos de PC!)
-	var br = _hud_panel(Color(0.05, 0.07, 0.11, 0.60), 8)
+	# 4. Abajo-Derecha: Panel táctil limpio estilo Call of Duty Mobile (texto grande, cero emojis QR!)
+	var br = _hud_panel(Color(0.05, 0.07, 0.11, 0.66), 8)
 	br.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br.offset_left = -356; br.offset_right = -16; br.offset_top = -132; br.offset_bottom = -14
+	br.offset_left = -385; br.offset_right = -14; br.offset_top = -134; br.offset_bottom = -12
 	canvas.add_child(br)
 	var br_v = VBoxContainer.new()
-	br_v.add_theme_constant_override("separation", 5)
+	br_v.add_theme_constant_override("separation", 6)
 	br.add_child(br_v)
 
 	var wr = HBoxContainer.new()
 	weapon_lbl = Label.new()
 	weapon_lbl.text = GameState.get_selected_weapon()["name"].to_upper()
 	weapon_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weapon_lbl.add_theme_font_size_override("font_size", 12)
+	weapon_lbl.add_theme_font_size_override("font_size", 15)
 	weapon_lbl.add_theme_color_override("font_color", Color("#f8fafc"))
 	wr.add_child(weapon_lbl)
 	ammo_lbl = Label.new()
 	ammo_lbl.text = "30 | 120"
-	ammo_lbl.add_theme_font_size_override("font_size", 22)
+	ammo_lbl.add_theme_font_size_override("font_size", 24)
 	ammo_lbl.add_theme_color_override("font_color", Color.WHITE)
 	wr.add_child(ammo_lbl)
 	br_v.add_child(wr)
 
-	# Botones de acción táctiles blancos translúcidos (tocables en celular y clicables en PC)
+	# Botones de acción táctiles blancos translúcidos (texto grande legible en celular, cero cuadritos!)
 	var act_row = HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 6)
-	btn_reload_hud = _hud_btn("🔄 RECARGAR", Vector2(82, 28), Color(1, 1, 1, 0.16))
+	btn_reload_hud = _hud_btn("RECARGAR", Vector2(88, 34), Color(1, 1, 1, 0.18))
 	btn_reload_hud.pressed.connect(_reload_weapon)
-	btn_grenade_hud = _hud_btn("💣 x3", Vector2(64, 28), Color(1, 1, 1, 0.16))
+	btn_grenade_hud = _hud_btn("BOMBA x3", Vector2(86, 34), Color(1, 1, 1, 0.18))
 	btn_grenade_hud.pressed.connect(_throw_grenade)
-	btn_aura_hud = _hud_btn("⚡ AURA", Vector2(82, 28), Color(1, 1, 1, 0.18))
+	btn_aura_hud = _hud_btn("AURA", Vector2(74, 34), Color(0.95, 0.72, 0.10, 0.40))
 	btn_aura_hud.pressed.connect(_activate_player_aura)
-	btn_fusion_hud = _hud_btn("🐾 FUSIÓN", Vector2(78, 28), Color(1, 1, 1, 0.16))
+	btn_fusion_hud = _hud_btn("FUSION", Vector2(78, 34), Color(1, 1, 1, 0.18))
 	btn_fusion_hud.pressed.connect(_try_capture_animal)
 	act_row.add_child(btn_reload_hud); act_row.add_child(btn_grenade_hud)
 	act_row.add_child(btn_aura_hud); act_row.add_child(btn_fusion_hud)
 	br_v.add_child(act_row)
 
 	var er = HBoxContainer.new()
-	er.add_theme_constant_override("separation", 5)
-	for emo in ["🔥", "😂", "🎯", "⚡", "👑"]:
-		var eb = _hud_btn(emo, Vector2(34, 24), Color(1, 1, 1, 0.10))
-		eb.pressed.connect(func(): player_hero.show_emoji(emo))
+	er.add_theme_constant_override("separation", 6)
+	for emo in [["GG", ""], ["JAJA", ""], ["MIRA", ""], ["RAYO", "FICHAS "], ["REY", ""]]:
+		var eb = _hud_btn(emo[0], Vector2(58, 28), Color(1, 1, 1, 0.12))
+		var e_txt = emo[1]
+		eb.pressed.connect(func(): player_hero.show_emoji(e_txt))
 		er.add_child(eb)
 	br_v.add_child(er)
 
@@ -1121,70 +1127,45 @@ func _build_hud() -> void:
 		_build_mobile_touch_controls(canvas)
 
 func _build_mobile_touch_controls(canvas: CanvasLayer) -> void:
-	# Pad de movimiento izquierdo (pulgar izq)
-	var pad_l = Control.new()
-	pad_l.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	pad_l.offset_left = 24; pad_l.offset_right = 196; pad_l.offset_top = -315; pad_l.offset_bottom = -150
-	canvas.add_child(pad_l)
-	var dirs = [
-		["▲", Vector2(56, 0), Vector2(0, -1)], ["▼", Vector2(56, 104), Vector2(0, 1)],
-		["◀", Vector2(0, 52), Vector2(-1, 0)], ["▶", Vector2(112, 52), Vector2(1, 0)]
-	]
-	for d in dirs:
-		var db = _hud_btn(d[0], Vector2(52, 48), Color(0.08, 0.14, 0.22, 0.65))
-		db.position = d[1]
-		var dv: Vector2 = d[2]
-		db.button_down.connect(func(): touch_move_vec = (touch_move_vec + dv).clamp(Vector2(-1, -1), Vector2(1, 1)))
-		db.button_up.connect(func(): touch_move_vec = Vector2.ZERO)
-		pad_l.add_child(db)
+	# 1. JOYSTICK ANALÓGICO REAL 360° MULTI-TOUCH (abajo-izquierda, arrastrable con el pulgar izquierdo!)
+	joy_ctrl = Control.new()
+	joy_ctrl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joy_ctrl.offset_left = 34; joy_ctrl.offset_right = 214
+	joy_ctrl.offset_top = -220; joy_ctrl.offset_bottom = -40
+	joy_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joy_ctrl.draw.connect(_draw_virtual_joystick)
+	canvas.add_child(joy_ctrl)
 
-	# Botones de acción derechos (pulgar der estilo CoD Mobile / Brawl Stars)
+	# 2. Botones de acción táctiles grandes abajo-derecha (multi-touch real, cero emojis QR!)
 	var pad_r = Control.new()
 	pad_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	pad_r.offset_left = -260; pad_r.offset_right = -18; pad_r.offset_top = -310; pad_r.offset_bottom = -140
+	pad_r.offset_left = -280; pad_r.offset_right = -14; pad_r.offset_top = -315; pad_r.offset_bottom = -142
 	canvas.add_child(pad_r)
 
-	var b_fire = _hud_btn("🔥\nDISPARAR", Vector2(84, 84), Color(0.88, 0.24, 0.24, 0.72))
-	b_fire.position = Vector2(148, 72)
+	var b_fire = _hud_btn("DISPARAR", Vector2(104, 104), Color(0.88, 0.22, 0.22, 0.78))
+	b_fire.position = Vector2(150, 56)
 	b_fire.button_down.connect(func(): touch_firing = true)
 	b_fire.button_up.connect(func(): touch_firing = false)
 	pad_r.add_child(b_fire)
 
-	var b_jump = _hud_btn("⬆\nSALTO", Vector2(64, 54), Color(0.22, 0.74, 0.97, 0.55))
-	b_jump.position = Vector2(74, 96)
+	var b_jump = _hud_btn("SALTAR\nVOLAR", Vector2(78, 66), Color(0.16, 0.62, 0.94, 0.65))
+	b_jump.position = Vector2(60, 92)
 	b_jump.button_down.connect(func(): touch_jumping = true)
 	b_jump.button_up.connect(func(): touch_jumping = false)
 	pad_r.add_child(b_jump)
 
-	var b_dash = _hud_btn("💨 DASH", Vector2(68, 44), Color(0.98, 0.80, 0.08, 0.45))
-	b_dash.position = Vector2(72, 36)
+	var b_dash = _hud_btn("DASH", Vector2(74, 48), Color(0.95, 0.72, 0.10, 0.55))
+	b_dash.position = Vector2(64, 34)
 	b_dash.pressed.connect(_do_dash)
 	pad_r.add_child(b_dash)
 
-	var b_gren = _hud_btn("💣", Vector2(54, 48), Color(0.16, 0.72, 0.36, 0.55))
-	b_gren.position = Vector2(168, 12)
-	b_gren.pressed.connect(_throw_grenade)
-	pad_r.add_child(b_gren)
-
-	var b_cap = _hud_btn("⚡ F", Vector2(56, 44), Color(0.68, 0.34, 0.96, 0.55))
-	b_cap.position = Vector2(6, 96)
-	b_cap.pressed.connect(_try_capture_animal)
-	pad_r.add_child(b_cap)
-
-	var b_rot = _hud_btn("↻ CAM", Vector2(64, 38), Color(1, 1, 1, 0.14))
-	b_rot.position = Vector2(6, 42)
-	b_rot.pressed.connect(func(): cam_yaw_deg += 45.0)
-	pad_r.add_child(b_rot)
-
-	var b_aura = _hud_btn("⚡ AURA", Vector2(64, 34), Color(0.95, 0.72, 0.10, 0.45))
-	b_aura.position = Vector2(6, 0)
-	b_aura.pressed.connect(_activate_player_aura)
-	pad_r.add_child(b_aura)
-
-	var b_rel = _hud_btn("🔄 R", Vector2(54, 34), Color(1, 1, 1, 0.14))
-	b_rel.position = Vector2(78, 0)
-	b_rel.pressed.connect(_reload_weapon)
-	pad_r.add_child(b_rel)
+func _draw_virtual_joystick() -> void:
+	if not joy_ctrl: return
+	var c = joy_ctrl.size * 0.5
+	joy_ctrl.draw_circle(c, 74.0, Color(1, 1, 1, 0.12))
+	joy_ctrl.draw_arc(c, 74.0, 0.0, TAU, 40, Color(1, 1, 1, 0.38), 2.5)
+	joy_ctrl.draw_circle(c + joy_knob_offset, 30.0, Color(0.22, 0.74, 0.97, 0.78))
+	joy_ctrl.draw_arc(c + joy_knob_offset, 30.0, 0.0, TAU, 28, Color.WHITE, 2.0)
 
 func _exit_to_lobby_clean() -> void:
 	AudioManager.stop_all_sfx()
@@ -1210,11 +1191,11 @@ func _finish_match(won: bool) -> void:
 	var mission_summary: Array[String] = []
 	for ms in GameState.missions:
 		if ms["id"] == "kills5" and match_kills >= 5 and not ms["done"]:
-			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("✓ " + ms["desc"])
+			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("[OK] " + ms["desc"])
 		elif ms["id"] == "crate2" and match_crates >= 2 and not ms["done"]:
-			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("✓ " + ms["desc"])
+			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("[OK] " + ms["desc"])
 		elif ms["id"] == "boss1" and match_bosses >= 1 and not ms["done"]:
-			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("✓ " + ms["desc"])
+			ms["done"] = true; tokens += int(ms["reward"]); mission_summary.append("[OK] " + ms["desc"])
 
 	GameState.stats["matches"] = int(GameState.stats["matches"]) + 1
 	if won: GameState.stats["wins"] = int(GameState.stats["wins"]) + 1
@@ -1230,14 +1211,14 @@ func _finish_match(won: bool) -> void:
 	vb.add_theme_constant_override("separation", 10)
 	modal_victory.add_child(vb)
 	var tit = Label.new()
-	tit.text = "🏆 ¡VICTORIA EN BOGOTÁ!" if won else "⏱ FIN DE LA PARTIDA"
+	tit.text = " ¡VICTORIA EN BOGOTÁ!" if won else " FIN DE LA PARTIDA"
 	tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tit.add_theme_font_size_override("font_size", 24)
 	tit.add_theme_color_override("font_color", Color("#facc15"))
 	vb.add_child(tit)
 
 	var res = Label.new()
-	res.text = "MVP: %s · Bajas: %d · Mejor Racha: %d · Jefes: %d\nRecompensa: +⚡%d Fichas · +%d XP%s" % [
+	res.text = "MVP: %s · Bajas: %d · Mejor Racha: %d · Jefes: %d\nRecompensa: +FICHAS %d Fichas · +%d XP%s" % [
 		GameState.player_name, match_kills, best_streak_match, match_bosses, tokens, xp,
 		" (¡SUBISTE A NIVEL %d!)" % GameState.player_level if leveled else ""
 	]
@@ -1260,6 +1241,42 @@ func _finish_match(won: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if is_audit or match_over: return
+	# Soporte REAL multi-touch para celular (Android & iPhone Safari):
+	# - Mitad izquierda abajo: Joystick analógico 360° arrastrable
+	# - Zona superior/centro-derecha: Arrastrar dedo para rotar cámara 360°
+	if event is InputEventScreenTouch:
+		var vp_sz = get_viewport().get_visible_rect().size
+		if event.pressed:
+			if joy_ctrl and event.position.x < vp_sz.x * 0.42 and event.position.y > vp_sz.y * 0.35 and joy_touch_id == -1:
+				joy_touch_id = event.index
+				joy_center_pos = joy_ctrl.get_global_rect().get_center()
+				var d = event.position - joy_center_pos
+				var clamped = d.limit_length(66.0)
+				joy_knob_offset = clamped
+				touch_move_vec = clamped / 66.0
+				joy_ctrl.queue_redraw()
+			elif event.position.x >= vp_sz.x * 0.42 and event.position.y < vp_sz.y * 0.65 and cam_touch_id == -1:
+				cam_touch_id = event.index
+		else:
+			if event.index == joy_touch_id:
+				joy_touch_id = -1
+				joy_knob_offset = Vector2.ZERO
+				touch_move_vec = Vector2.ZERO
+				if joy_ctrl: joy_ctrl.queue_redraw()
+			elif event.index == cam_touch_id:
+				cam_touch_id = -1
+	elif event is InputEventScreenDrag:
+		if event.index == joy_touch_id and joy_ctrl:
+			joy_center_pos = joy_ctrl.get_global_rect().get_center()
+			var d = event.position - joy_center_pos
+			var clamped = d.limit_length(66.0)
+			joy_knob_offset = clamped
+			touch_move_vec = clamped / 66.0
+			joy_ctrl.queue_redraw()
+		elif event.index == cam_touch_id:
+			cam_yaw_deg -= event.relative.x * 0.32
+			cam_pitch_deg = clampf(cam_pitch_deg + event.relative.y * 0.20, 18.0, 58.0)
+
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cam_pitch_deg = clampf(cam_pitch_deg - 4.5, 16.0, 62.0)
@@ -1276,10 +1293,10 @@ func _input(event: InputEvent) -> void:
 			KEY_R: _reload_weapon()
 			KEY_V: _activate_player_aura()
 			KEY_SHIFT: _do_dash()
-			KEY_1: player_hero.show_emoji("🔥")
-			KEY_2: player_hero.show_emoji("😂")
-			KEY_3: player_hero.show_emoji("🎯")
-			KEY_4: player_hero.show_emoji("⚡")
+			KEY_1: player_hero.show_emoji("")
+			KEY_2: player_hero.show_emoji("")
+			KEY_3: player_hero.show_emoji("")
+			KEY_4: player_hero.show_emoji("FICHAS ")
 
 func _physics_process(delta: float) -> void:
 	if match_over: return
@@ -1301,7 +1318,7 @@ func _physics_process(delta: float) -> void:
 		if reload_timer <= 0.0:
 			if reserve_ammo <= 0:
 				reserve_ammo = 60
-				_push_feed("🔋 Suministro táctico recibido (+60 balas).")
+				_push_feed(" Suministro táctico recibido (+60 balas).")
 			var need = mini(30 - ammo, reserve_ammo)
 			ammo += need; reserve_ammo -= need
 
@@ -1346,7 +1363,31 @@ func _check_match_progress() -> void:
 		_finish_match(true)
 
 func _update_mouse_aim() -> void:
-	# Raycast 3D real: apunta tanto a techos, calles abajo, enemigos o al cielo (libertad 3D total!)
+	# En celular táctil: auto-apuntado inteligente al enemigo/Coloso más cercano (o hacia donde caminas!)
+	if GameState.touch_controls_enabled and (touch_firing or touch_move_vec.length() > 0.1):
+		var best_target = Vector3.ZERO
+		var best_dist = 28.0
+		if boss_active and is_instance_valid(boss_node):
+			var db = player.position.distance_to(boss_node.position)
+			if db < best_dist:
+				best_dist = db; best_target = boss_node.position + Vector3(0, 1.8, 0)
+		for b in ai_bots:
+			if is_instance_valid(b["node"]):
+				var d = player.position.distance_to(b["node"].position)
+				if d < best_dist:
+					best_dist = d; best_target = b["node"].position + Vector3(0, 1.1, 0)
+		if best_target != Vector3.ZERO:
+			aim_world_pos = best_target
+			aim_reticle.position = aim_world_pos + Vector3(0, 0.08, 0)
+			return
+		elif touch_move_vec.length() > 0.15:
+			var cb = Basis(Vector3.UP, deg_to_rad(cam_yaw_deg))
+			var md = (cb * Vector3(touch_move_vec.x, 0.0, touch_move_vec.y)).normalized()
+			aim_world_pos = player.position + md * 12.0 + Vector3(0, 1.0, 0)
+			aim_reticle.position = aim_world_pos
+			return
+
+	# Raycast 3D real con mouse en PC: apunta tanto a techos, calles abajo, enemigos o al cielo (libertad 3D total!)
 	var mpos = get_viewport().get_mouse_position()
 	var ray_orig = cam.project_ray_origin(mpos)
 	var ray_dir = cam.project_ray_normal(mpos)
@@ -1528,7 +1569,7 @@ func _activate_player_aura() -> void:
 	player_hero.trigger_transformation_fx(acol)
 	player_hero.set_aura_active(true, acol, 1.45)
 	AudioManager.play_sfx("enter_chaos", 1.12, 1.24, -3.0)
-	_push_feed("⚡ ¡AURA DRAGON BALL ACTIVADA (15s)! Daño +35% y velocidad aumentada.")
+	_push_feed("FICHAS  ¡AURA DRAGON BALL ACTIVADA (15s)! Daño +35% y velocidad aumentada.")
 
 func _update_ammo_drops(delta: float) -> void:
 	for i in range(ammo_drops.size() - 1, -1, -1):
@@ -1553,7 +1594,7 @@ func _update_ammo_drops(delta: float) -> void:
 				reserve_ammo = mini(reserve_ammo + 60, 240)
 				grenade_count = mini(grenade_count + 1, 5)
 				AudioManager.play_sfx("enter_chaos", 1.4, 1.55, -8.0)
-				_push_feed("📦 Recogiste Suministro Aéreo (+60 balas, +1 granada).")
+				_push_feed(" Recogiste Suministro Aéreo (+60 balas, +1 granada).")
 				n.queue_free()
 				ammo_drops.remove_at(i)
 
@@ -1595,7 +1636,7 @@ func _reload_weapon() -> void:
 func _throw_grenade() -> void:
 	if grenade_cd > 0.0: return
 	if grenade_count <= 0:
-		_push_feed("💣 Sin granadas — recoge una Caja de Munición verde.")
+		_push_feed(" Sin granadas — recoge una Caja de Munición verde.")
 		return
 	grenade_count -= 1
 	grenade_cd = 1.25
@@ -1656,7 +1697,7 @@ func _try_capture_animal() -> void:
 			player_hero.set_animal_fusion(active_fusion)
 			weapon_lbl.text = a["name"]
 			AudioManager.play_sfx("enter_chaos", 1.1, 1.25, -4.0)
-			_push_feed("⚡ ¡TRANSFORMACIÓN 18s: %s!" % a["name"])
+			_push_feed("FICHAS  ¡TRANSFORMACIÓN 18s: %s!" % a["name"])
 			return
 	_push_feed("Acércate a un animal 3D en el Bosque o Lago y pulsa [F].")
 
@@ -1755,7 +1796,7 @@ func _damage_bot(b: Dictionary, dmg: float) -> void:
 		match_kills += 1
 		current_streak += 1
 		best_streak_match = max(best_streak_match, current_streak)
-		_push_feed("🎯 Eliminaste a %s (Bajas: %d)" % [b["name"], match_kills])
+		_push_feed(" Eliminaste a %s (Bajas: %d)" % [b["name"], match_kills])
 		_spawn_ammo_drop_at(b["node"].position)
 		b["hp"] = 100.0
 		b["node"].position = Vector3(randf_range(-16, 16), 0.1, randf_range(-10, 10))
@@ -1772,7 +1813,7 @@ func _damage_boss(dmg: float) -> void:
 		boss_hud.visible = false
 		if sun: sun.light_color = Color("#fff1d6")
 		player_hero.trigger_transformation_fx(Color("#facc15"))
-		_push_feed("🏆 ¡JEFE DERROTADO! Obtuviste Núcleo de Poder + Bonus de Fichas al terminar.")
+		_push_feed(" ¡JEFE DERROTADO! Obtuviste Núcleo de Poder + Bonus de Fichas al terminar.")
 
 func _on_player_died() -> void:
 	match_deaths += 1
@@ -1781,7 +1822,7 @@ func _on_player_died() -> void:
 	if has_jetpack:
 		has_jetpack = false
 		player_hero.set_jetpack_visual(false)
-		_push_feed("💀 Caíste en combate y perdiste el Jetpack. Reapareciendo...")
+		_push_feed(" Caíste en combate y perdiste el Jetpack. Reapareciendo...")
 	player.position = Vector3(0.0, 0.5, 6.0)
 
 func _update_traffic_and_animals(delta: float) -> void:
@@ -1902,7 +1943,7 @@ func _update_traffic_and_animals(delta: float) -> void:
 				hp -= v_dmg
 				screen_shake = maxf(screen_shake, 0.35)
 				AudioManager.play_sfx("explosion", 1.3, 1.5, -10.0)
-				_push_feed("💥 ¡Te atropelló un vehículo en la vía! (-%d HP)" % int(v_dmg))
+				_push_feed(" ¡Te atropelló un vehículo en la vía! (-%d HP)" % int(v_dmg))
 				if hp <= 0.0: _on_player_died()
 
 	# Animales caminando y moviéndose naturalmente por el bosque + Delfín y pececitos en el lago
@@ -1950,8 +1991,8 @@ func _update_bots_and_boss(delta: float) -> void:
 				boss_shield_timer = 5.0
 				boss_shield_cd = 14.0
 				if boss_shield_mesh: boss_shield_mesh.visible = true
-				if boss_name_lbl: boss_name_lbl.text = "🛡️ COLOSO MECÁNICO 2600 · ESCUDO ACTIVO (80% DEFENSA)"
-				_push_feed("🛡️ ¡El Coloso activó su Escudo de Energía por 5 segundos!")
+				if boss_name_lbl: boss_name_lbl.text = " COLOSO MECÁNICO 2600 · ESCUDO ACTIVO (80% DEFENSA)"
+				_push_feed(" ¡El Coloso activó su Escudo de Energía por 5 segundos!")
 
 		var target_pos = player.position
 		var best_d = boss_node.position.distance_to(player.position)
@@ -2036,7 +2077,7 @@ func _update_projectiles_raycast(delta: float) -> void:
 						jetpack_fuel = 100.0
 						player_hero.set_jetpack_visual(true)
 						player_hero.trigger_transformation_fx(Color("#38bdf8"))
-						_push_feed("🚀 ¡CAJA SECRETA ROTA! Ganaste JETPACK (Mantén [Espacio] para volar).")
+						_push_feed(" ¡CAJA SECRETA ROTA! Ganaste JETPACK (Mantén [Espacio] para volar).")
 					break
 
 		# Impacto en Bots / Jefe / Jugador
@@ -2098,25 +2139,25 @@ func _update_hud_values() -> void:
 		if hdg >= 45 and hdg < 135: card = "E"
 		elif hdg >= 135 and hdg < 225: card = "S"
 		elif hdg >= 225 and hdg < 315: card = "W"
-		compass_lbl.text = "◀   %03d°  ·  [ %s · %03d° ]  ·  %03d°   ▶" % [(hdg - 30 + 360) % 360, card, hdg, (hdg + 30) % 360]
+		compass_lbl.text = "<   %03d°  ·  [ %s · %03d° ]  ·  %03d°   >" % [(hdg - 30 + 360) % 360, card, hdg, (hdg + 30) % 360]
 
 	hp_bar.value = hp
 	var can_fly = has_jetpack or (active_fusion == "condor")
 	fuel_bar.visible = can_fly
 	fuel_bar.value = jetpack_fuel
 	oxy_bar.value = oxygen
-	flight_lbl.text = "🚀 VUELO ACTIVO (Mantén [Espacio])" if can_fly else "🔒 Vuelo: Rompe Caja Secreta o captura un Ave"
+	flight_lbl.text = " VUELO ACTIVO (Mantén [Espacio])" if can_fly else "[BLOQ] Vuelo: Rompe Caja Secreta o captura un Ave"
 	flight_lbl.add_theme_color_override("font_color", Color("#38bdf8") if can_fly else Color("#94a3b8"))
 	ammo_lbl.text = "RECARGANDO..." if reload_timer > 0.0 else "%d | %d" % [ammo, reserve_ammo]
 	if btn_grenade_hud:
-		btn_grenade_hud.text = "💣 x%d" % grenade_count
+		btn_grenade_hud.text = "BOMBA x%d" % grenade_count
 	if btn_aura_hud:
 		if aura_active:
-			btn_aura_hud.text = "⚡ %ds" % int(ceil(aura_timer))
+			btn_aura_hud.text = "AURA %ds" % int(ceil(aura_timer))
 		elif aura_cd > 0.0:
-			btn_aura_hud.text = "⏳ %ds" % int(ceil(aura_cd))
+			btn_aura_hud.text = "AURA (%ds)" % int(ceil(aura_cd))
 		else:
-			btn_aura_hud.text = "⚡ AURA"
+			btn_aura_hud.text = "AURA"
 	if boss_active:
 		boss_bar.max_value = boss_max_hp; boss_bar.value = boss_hp
 	if minimap_cam and is_instance_valid(minimap_cam):
@@ -2179,7 +2220,7 @@ func _draw_minimap() -> void:
 	minimap_ctrl.draw_polyline(arrow, Color.WHITE, 1.2)
 
 func _on_mic_changed(enabled: bool) -> void:
-	if btn_mic_hud: btn_mic_hud.text = "🎤 ON" if enabled else "🎤 OFF"
+	if btn_mic_hud: btn_mic_hud.text = "MIC ON" if enabled else "MIC OFF"
 
 func _emissive(col: Color, energy: float = 2.4) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new()
@@ -2204,8 +2245,8 @@ func _hud_panel(tint: Color, radius: int) -> PanelContainer:
 
 func _hud_btn(txt: String, sz: Vector2, bg: Color) -> Button:
 	var b = Button.new()
-	b.text = txt; b.custom_minimum_size = sz; b.add_theme_font_size_override("font_size", 11); b.add_theme_color_override("font_color", Color.WHITE)
-	var sb = StyleBoxFlat.new(); sb.bg_color = bg; sb.border_color = Color(1, 1, 1, 0.20); sb.set_border_width_all(1); sb.set_corner_radius_all(5)
+	b.text = txt; b.custom_minimum_size = sz; b.add_theme_font_size_override("font_size", 13); b.add_theme_color_override("font_color", Color.WHITE)
+	var sb = StyleBoxFlat.new(); sb.bg_color = bg; sb.border_color = Color(1, 1, 1, 0.24); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
 	b.add_theme_stylebox_override("normal", sb)
 	return b
 

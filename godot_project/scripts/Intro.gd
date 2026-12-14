@@ -78,7 +78,7 @@ func _build_ui() -> void:
 	vbox.add_child(btn_wrap)
 
 	enter_btn = Button.new()
-	enter_btn.text = "▶  INICIAR CAOS"
+	enter_btn.text = ">  INICIAR CAOS"
 	enter_btn.custom_minimum_size = Vector2(248, 52)
 	enter_btn.add_theme_font_size_override("font_size", 20)
 	enter_btn.add_theme_color_override("font_color", Color(0.06, 0.07, 0.10))

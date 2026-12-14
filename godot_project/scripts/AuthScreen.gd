@@ -169,10 +169,10 @@ func _build_ui() -> void:
 	tabs.add_child(tab_reg); tabs.add_child(tab_log)
 	vb.add_child(tabs)
 
-	inp_user = _input_box("👤 Nombre de usuario (ej. JordanBogota)")
+	inp_user = _input_box("Nombre de usuario (ej. JordanBogota)")
 	vb.add_child(inp_user)
 
-	inp_pass = _input_box("🔒 Contraseña (mín. 4 caracteres)", true)
+	inp_pass = _input_box("Contraseña (mín. 4 caracteres)", true)
 	vb.add_child(inp_pass)
 
 	# Sección Pregunta Secreta (para Registro)
@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	opt_question.add_theme_stylebox_override("hover", _glass_input_style(Color("#facc15")))
 	for q in QUESTIONS: opt_question.add_item(q)
 	box_secret.add_child(opt_question)
-	inp_answer = _input_box("💡 Tu respuesta secreta (ej. Firulais)")
+	inp_answer = _input_box("Tu respuesta secreta (ej. Firulais)")
 	box_secret.add_child(inp_answer)
 	vb.add_child(box_secret)
 
@@ -198,7 +198,7 @@ func _build_ui() -> void:
 	box_recover = VBoxContainer.new()
 	box_recover.add_theme_constant_override("separation", 6)
 	box_recover.visible = false
-	var btn_find = _btn("🔍 VER MI PREGUNTA Y PISTA", Color(0.95, 0.72, 0.10, 0.55), Color("#facc15"))
+	var btn_find = _btn("VER MI PREGUNTA Y PISTA", Color(0.95, 0.72, 0.10, 0.55), Color("#facc15"))
 	btn_find.pressed.connect(_on_fetch_hint)
 	box_recover.add_child(btn_find)
 	rec_question_lbl = Label.new()
@@ -224,8 +224,8 @@ func _build_ui() -> void:
 	status_lbl.add_theme_color_override("font_color", Color("#fde047"))
 	vb.add_child(status_lbl)
 
-	btn_submit = _btn("⚡ REGISTRARME Y ENTRAR AL CAOS", Color(0.10, 0.62, 0.96, 0.88), Color("#7dd3fc"))
-	btn_submit.custom_minimum_size = Vector2(0, 44)
+	btn_submit = _btn("REGISTRARME Y ENTRAR AL CAOS", Color(0.10, 0.62, 0.96, 0.88), Color("#7dd3fc"))
+	btn_submit.custom_minimum_size = Vector2(0, 46)
 	btn_submit.pressed.connect(_on_submit)
 	vb.add_child(btn_submit)
 
@@ -269,12 +269,12 @@ func _build_ui() -> void:
 	created_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	created_lbl.add_theme_font_size_override("font_size", 14)
 	mv.add_child(created_lbl)
-	var b_copy = _btn("📋 COPIAR CÓDIGO DE RESPALDO", Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.30))
+	var b_copy = _btn("COPIAR CÓDIGO DE RESPALDO", Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.30))
 	b_copy.pressed.connect(func():
 		DisplayServer.clipboard_set(last_backup_code)
 		status_lbl.text = "Código copiado: " + last_backup_code
 	)
-	var b_go = _btn("▶ CONTINUAR A CAOS COLOMBIA", Color(0.14, 0.72, 0.36, 0.90), Color("#86efac"))
+	var b_go = _btn("CONTINUAR A CAOS COLOMBIA", Color(0.14, 0.72, 0.36, 0.90), Color("#86efac"))
 	b_go.custom_minimum_size = Vector2(0, 42)
 	b_go.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
 	mv.add_child(b_copy); mv.add_child(b_go)
@@ -288,20 +288,20 @@ func _set_mode(m: String) -> void:
 	btn_forgot.visible = (m == "login")
 	if m == "register":
 		title_lbl.text = "CREA TU COMBATIENTE · ID ÚNICO"
-		btn_submit.text = "⚡ REGISTRARME Y ENTRAR AL CAOS"
+		btn_submit.text = "REGISTRARME Y ENTRAR AL CAOS"
 	elif m == "login":
 		title_lbl.text = "INGRESA CON TU USUARIO Y CONTRASEÑA"
-		btn_submit.text = "▶ INICIAR SESIÓN"
+		btn_submit.text = "INICIAR SESIÓN"
 	else:
 		title_lbl.text = "RECUPERAR CONTRASEÑA CON PISTA"
-		btn_submit.text = "🔑 CAMBIAR CONTRASEÑA"
+		btn_submit.text = "CAMBIAR CONTRASEÑA"
 
 func _on_fetch_hint() -> void:
 	status_lbl.text = "Buscando tu pregunta y pista..."
 	var r = await FirebaseClient.fetch_recovery_info(inp_user.text)
 	if r["ok"]:
 		rec_question_lbl.text = "Pregunta: " + r["question"]
-		rec_hint_lbl.text = "💡 " + r["hint"]
+		rec_hint_lbl.text = " " + r["hint"]
 		status_lbl.text = "Responde abajo o ingresa tu Código de Respaldo."
 	else:
 		status_lbl.text = r["msg"]
@@ -315,7 +315,7 @@ func _on_submit() -> void:
 		btn_submit.disabled = false
 		if r["ok"]:
 			last_backup_code = r["backup_code"]
-			created_lbl.text = "🎉 ¡CUENTA CREADA!\n\nTu ID único: %s\nCódigo de Respaldo: %s\n\n(%s)" % [
+			created_lbl.text = " ¡CUENTA CREADA!\n\nTu ID único: %s\nCódigo de Respaldo: %s\n\n(%s)" % [
 				r["player_id"], r["backup_code"], r["hint"]
 			]
 			modal_created.visible = true

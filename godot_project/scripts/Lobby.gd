@@ -1,9 +1,9 @@
 extends Node3D
 
 # LOBBY PROFESIONAL ESTILO COD MOBILE / WARZONE — CAOS COLOMBIA v0.1
-# - Un solo menú abierto a la vez con fondo difuminado y botón '← ATRÁS'
+# - Un solo menú abierto a la vez con fondo difuminado y botón '< ATRÁS'
 # - Solo el nombre limpio pegado a la cabeza del personaje con movimiento suave
-# - ARMAS (Armero), COMBATIENTE (16 trajes modulares con 🔒 y RGB + prueba de Aura Dragon Ball),
+# - ARMAS (Armero), COMBATIENTE (16 trajes modulares con [BLOQ] y RGB + prueba de Aura Dragon Ball),
 #   TIENDA (título grande MEJORAS + íconos brillantes), PERFIL DE COMBATIENTE estilo CoD Mobile.
 
 var cam: Camera3D
@@ -191,13 +191,13 @@ func _refresh_profile_ui() -> void:
 	if sun: sun.shadow_enabled = GameState.shadows_enabled
 	if hero_name_3d: hero_name_3d.text = GameState.player_name
 	if profile_btn:
-		profile_btn.text = "👤 %s · NVL %d · ⚡%d" % [GameState.player_name, GameState.player_level, GameState.total_tokens_earned]
+		profile_btn.text = " %s · NVL %d · FICHAS %d" % [GameState.player_name, GameState.player_level, GameState.total_tokens_earned]
 	if emoji_target_btn:
 		emoji_target_btn.text = "Para: Escuadrón" if emoji_to_squad else ("Para: " + GameState.player_name)
 
 func _show_lock_msg(txt: String) -> void:
 	if lock_toast and lock_toast_lbl:
-		lock_toast_lbl.text = "🔒 " + txt
+		lock_toast_lbl.text = "[BLOQ] " + txt
 		lock_toast.visible = true
 		lock_timer = 3.2
 
@@ -221,15 +221,15 @@ func _build_ui() -> void:
 	th.add_theme_constant_override("separation", 8)
 	top_bar.add_child(th)
 
-	var btn_intro = _make_wz_btn("← INICIO", Vector2(80, 34), Color(1, 1, 1, 0.07))
+	var btn_intro = _make_wz_btn("< INICIO", Vector2(80, 34), Color(1, 1, 1, 0.07))
 	btn_intro.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/Intro.tscn"))
 	th.add_child(btn_intro)
 
-	var btn_gear = _make_wz_btn("⚙", Vector2(36, 34), Color(1, 1, 1, 0.07))
+	var btn_gear = _make_wz_btn("AJUSTES", Vector2(36, 34), Color(1, 1, 1, 0.07))
 	btn_gear.pressed.connect(func(): _open_screen("AJUSTES" if current_screen != "AJUSTES" else "JUGAR"))
 	th.add_child(btn_gear)
 
-	profile_btn = _make_wz_btn("👤 Jordan · NVL 1 · ⚡45", Vector2(215, 34), Color(0.18, 0.56, 0.85, 0.22))
+	profile_btn = _make_wz_btn(" Jordan · NVL 1 · FICHAS 45", Vector2(215, 34), Color(0.18, 0.56, 0.85, 0.22))
 	profile_btn.pressed.connect(func(): _open_screen("PERFIL" if current_screen != "PERFIL" else "JUGAR"))
 	th.add_child(profile_btn)
 
@@ -247,7 +247,7 @@ func _build_ui() -> void:
 	rlbl.add_theme_font_size_override("font_size", 12); rlbl.add_theme_color_override("font_color", Color("#94a3b8"))
 	th.add_child(rlbl)
 
-	btn_mic = _make_wz_btn("🎤", Vector2(36, 32), Color(0.85, 0.22, 0.22, 0.35))
+	btn_mic = _make_wz_btn("MIC ", Vector2(36, 32), Color(0.85, 0.22, 0.22, 0.35))
 	btn_mic.pressed.connect(func(): AudioManager.toggle_mic())
 	th.add_child(btn_mic)
 	mic_meter = ProgressBar.new()
@@ -262,17 +262,17 @@ func _build_ui() -> void:
 	canvas.add_child(toast_music)
 	var tm_h = HBoxContainer.new(); tm_h.add_theme_constant_override("separation", 6)
 	toast_music.add_child(tm_h)
-	toast_music_lbl = Label.new(); toast_music_lbl.text = "♪ 1/8 · Warzone Oscuro 2600"
+	toast_music_lbl = Label.new(); toast_music_lbl.text = "MUSICA: 1/8 · Warzone Oscuro 2600"
 	toast_music_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; toast_music_lbl.add_theme_font_size_override("font_size", 12)
 	tm_h.add_child(toast_music_lbl)
-	var bm = _make_wz_btn("🔇" if AudioManager.music_muted else "🔊", Vector2(28, 24), Color(1, 1, 1, 0.08))
-	bm.pressed.connect(func(): bm.text = "🔇" if AudioManager.toggle_mute() else "🔊")
+	var bm = _make_wz_btn("MUDO" if AudioManager.music_muted else "AUDIO", Vector2(28, 24), Color(1, 1, 1, 0.08))
+	bm.pressed.connect(func(): bm.text = "MUDO" if AudioManager.toggle_mute() else "AUDIO")
 	tm_h.add_child(bm)
-	var bn = _make_wz_btn("⏭", Vector2(28, 24), Color(1, 1, 1, 0.08))
+	var bn = _make_wz_btn(">>", Vector2(28, 24), Color(1, 1, 1, 0.08))
 	bn.pressed.connect(func(): AudioManager.next_lobby_track())
 	tm_h.add_child(bn)
 
-	# Toast limpio para avisos de bloqueo ("🔒 Desbloquéalo en Nivel X")
+	# Toast limpio para avisos de bloqueo ("[BLOQ] Desbloquéalo en Nivel X")
 	lock_toast = _make_wz_panel(Color(0.10, 0.06, 0.04, 0.90), 8)
 	lock_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	lock_toast.offset_left = -210; lock_toast.offset_right = 210; lock_toast.offset_top = -112; lock_toast.offset_bottom = -74
@@ -359,7 +359,7 @@ func _build_play_tab(canvas: CanvasLayer) -> void:
 	pv.add_child(sub)
 
 	# Botón desplegable de Modos (abre tarjetas visuales con foto transparente!)
-	mode_toggle_btn = _make_wz_btn("🎯 MODO: %s  ▾" % GameState.match_mode, Vector2(0, 36), Color(0.22, 0.74, 0.97, 0.22))
+	mode_toggle_btn = _make_wz_btn(" MODO: %s   v" % GameState.match_mode, Vector2(0, 36), Color(0.22, 0.74, 0.97, 0.22))
 	mode_toggle_btn.pressed.connect(func(): mode_dropdown_modal.visible = not mode_dropdown_modal.visible)
 	pv.add_child(mode_toggle_btn)
 
@@ -375,7 +375,7 @@ func _build_play_tab(canvas: CanvasLayer) -> void:
 	rules_r.add_child(kills_goal_btn); rules_r.add_child(time_goal_btn)
 	pv.add_child(rules_r)
 
-	var btn_play = _make_wz_btn("▶  DESPLEGAR EN BOGOTÁ", Vector2(0, 46), Color(0.14, 0.65, 0.92, 0.92))
+	var btn_play = _make_wz_btn(">  DESPLEGAR EN BOGOTÁ", Vector2(0, 46), Color(0.14, 0.65, 0.92, 0.92))
 	btn_play.add_theme_font_size_override("font_size", 15)
 	btn_play.add_theme_color_override("font_color", Color("#050a14"))
 	btn_play.pressed.connect(_start_match)
@@ -390,11 +390,11 @@ func _build_play_tab(canvas: CanvasLayer) -> void:
 	mc.offset_left = -310; mc.offset_right = -16; mc.offset_top = 114; mc.offset_bottom = 240
 	ui_play_group.add_child(mc)
 	var mv = VBoxContainer.new(); mv.add_theme_constant_override("separation", 4); mc.add_child(mv)
-	var mt = Label.new(); mt.text = "📋 MISIONES DE PARTIDA"; mt.add_theme_font_size_override("font_size", 12); mt.add_theme_color_override("font_color", Color("#facc15"))
+	var mt = Label.new(); mt.text = " MISIONES DE PARTIDA"; mt.add_theme_font_size_override("font_size", 12); mt.add_theme_color_override("font_color", Color("#facc15"))
 	mv.add_child(mt)
 	for ms in GameState.missions:
 		var ml = Label.new()
-		ml.text = "%s %s (+⚡%d)" % ["✓" if ms["done"] else "•", ms["desc"], int(ms["reward"])]
+		ml.text = "%s %s (+FICHAS %d)" % ["[OK]" if ms["done"] else "•", ms["desc"], int(ms["reward"])]
 		ml.add_theme_font_size_override("font_size", 11)
 		ml.add_theme_color_override("font_color", Color("#4ade80") if ms["done"] else Color("#cbd5e1"))
 		mv.add_child(ml)
@@ -421,17 +421,17 @@ func _build_play_tab(canvas: CanvasLayer) -> void:
 	)
 	sh.add_child(emoji_target_btn)
 
-	for emo in ["🔥", "😂", "🎯", "⚡", "👑"]:
+	for emo in ["", "", "", "FICHAS ", ""]:
 		var eb = _make_wz_btn(emo, Vector2(36, 30), Color(0.18, 0.25, 0.36, 0.65))
 		eb.pressed.connect(func():
 			hero_main.show_emoji(emo); hero_main.trigger_emote()
 			if emoji_to_squad:
-				GameState.chat_history.append("[%s → Escuadrón] %s" % [GameState.player_name, emo])
+				GameState.chat_history.append("[%s -> Escuadrón] %s" % [GameState.player_name, emo])
 				if chat_log_lbl: chat_log_lbl.text = "\n".join(GameState.chat_history)
 		)
 		sh.add_child(eb)
 
-	var bc = _make_wz_btn("💬 CHAT", Vector2(82, 30), Color(0.22, 0.74, 0.97, 0.26))
+	var bc = _make_wz_btn("CHAT CHAT", Vector2(82, 30), Color(0.22, 0.74, 0.97, 0.26))
 	bc.pressed.connect(func(): chat_drawer.visible = not chat_drawer.visible)
 	sh.add_child(bc)
 
@@ -447,16 +447,16 @@ func _build_mode_dropdown_cards(canvas: CanvasLayer) -> void:
 	var tit = Label.new(); tit.text = "SELECCIONAR MODO DE JUEGO"; tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tit.add_theme_font_size_override("font_size", 13); tit.add_theme_color_override("font_color", Color("#38bdf8"))
 	hdr.add_child(tit)
-	var bc = _make_wz_btn("✕", Vector2(28, 24), Color(1, 1, 1, 0.1)); bc.pressed.connect(func(): mode_dropdown_modal.visible = false); hdr.add_child(bc)
+	var bc = _make_wz_btn("X", Vector2(28, 24), Color(1, 1, 1, 0.1)); bc.pressed.connect(func(): mode_dropdown_modal.visible = false); hdr.add_child(bc)
 	v.add_child(hdr)
 
 	var row = HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(row)
 
 	var cards = [
-		["ENTRENAMIENTO", "🎯 ENTRENAMIENTO", "Practica contra bots activos y el Coloso Mecánico.", "res://assets/bg/bogota_bg.jpg"],
-		["TODOS CONTRA TODOS", "⚔ TODOS VS TODOS", "Solo jugadores reales por ID de sala (sin bots).", "res://assets/sprites/catedral.png"],
-		["EN EQUIPOS", "🛡 EN EQUIPOS", "Escuadrones por ID de sala · Edita el nombre del grupo.", "res://assets/bg/bogota_bg.jpg"]
+		["ENTRENAMIENTO", " ENTRENAMIENTO", "Practica contra bots activos y el Coloso Mecánico.", "res://assets/bg/bogota_bg.jpg"],
+		["TODOS CONTRA TODOS", " TODOS VS TODOS", "Solo jugadores reales por ID de sala (sin bots).", "res://assets/sprites/catedral.png"],
+		["EN EQUIPOS", " EN EQUIPOS", "Escuadrones por ID de sala · Edita el nombre del grupo.", "res://assets/bg/bogota_bg.jpg"]
 	]
 	for cd in cards:
 		var mid = cd[0]; var ctit = cd[1]; var cdsc = cd[2]; var imgp = cd[3]
@@ -486,13 +486,13 @@ func _build_mode_dropdown_cards(canvas: CanvasLayer) -> void:
 		row.add_child(btn)
 
 func _update_mode_desc() -> void:
-	if mode_toggle_btn: mode_toggle_btn.text = "🎯 MODO: %s  ▾" % GameState.match_mode
+	if mode_toggle_btn: mode_toggle_btn.text = " MODO: %s   v" % GameState.match_mode
 	team_lbl.visible = (GameState.match_mode == "EN EQUIPOS")
-	team_lbl.text = "🛡 Grupo: %s" % GameState.team_name
+	team_lbl.text = " Grupo: %s" % GameState.team_name
 	if kills_goal_btn:
-		kills_goal_btn.text = "🎯 BAJAS: %s" % ("SIN LÍMITE" if GameState.match_kill_limit == 0 else str(GameState.match_kill_limit))
+		kills_goal_btn.text = " BAJAS: %s" % ("SIN LÍMITE" if GameState.match_kill_limit == 0 else str(GameState.match_kill_limit))
 	if time_goal_btn:
-		time_goal_btn.text = "⏱ TIEMPO: %s" % ("SIN LÍMITE" if GameState.match_time_limit == 0 else "%d MIN" % GameState.match_time_limit)
+		time_goal_btn.text = " TIEMPO: %s" % ("SIN LÍMITE" if GameState.match_time_limit == 0 else "%d MIN" % GameState.match_time_limit)
 
 func _cycle_kills_limit() -> void:
 	var opts = [15, 25, 40, 0]
@@ -507,7 +507,7 @@ func _cycle_time_limit() -> void:
 	_update_mode_desc()
 
 func _build_armory_screen(canvas: CanvasLayer) -> void:
-	# ARMERO ESTILO COD MOBILE (con pestañas Armamento / Personalización / Inventario + botón ← ATRÁS)
+	# ARMERO ESTILO COD MOBILE (con pestañas Armamento / Personalización / Inventario + botón < ATRÁS)
 	ui_weapons_panel = _make_wz_panel(Color(0.05, 0.08, 0.13, 0.84), 8)
 	ui_weapons_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	ui_weapons_panel.offset_left = -480; ui_weapons_panel.offset_right = -20; ui_weapons_panel.offset_top = 68; ui_weapons_panel.offset_bottom = -20
@@ -516,7 +516,7 @@ func _build_armory_screen(canvas: CanvasLayer) -> void:
 	var vb = VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); ui_weapons_panel.add_child(vb)
 
 	var top = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
+	var back = _make_wz_btn("< ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	top.add_child(back)
 	var tit = Label.new(); tit.text = "  ARMERO · EQUIPAMIENTO"; tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -544,14 +544,14 @@ func _refresh_armory_content() -> void:
 			var box = _make_wz_panel(Color(0.22, 0.74, 0.97, 0.12) if eq else Color(1, 1, 1, 0.05), 6)
 			var wv = VBoxContainer.new(); wv.add_theme_constant_override("separation", 4); box.add_child(wv)
 			var t1 = Label.new()
-			t1.text = ("%s  [EQUIPADA]" if eq else ("%s  (Nivel %d)" if unl else "🔒 %s  (Nivel %d)")) % ([w["name"]] if eq else [w["name"], int(w["unlock_level"])])
+			t1.text = ("%s  [EQUIPADA]" if eq else ("%s  (Nivel %d)" if unl else "[BLOQ] %s  (Nivel %d)")) % ([w["name"]] if eq else [w["name"], int(w["unlock_level"])])
 			t1.add_theme_font_size_override("font_size", 14)
 			t1.add_theme_color_override("font_color", Color("#facc15") if eq else (Color.WHITE if unl else Color("#64748b")))
 			wv.add_child(t1)
 			var t2 = Label.new(); t2.text = "%s · Daño %.0f" % [w["desc"], float(w["dmg"])]
 			t2.autowrap_mode = TextServer.AUTOWRAP_WORD; t2.add_theme_font_size_override("font_size", 11); t2.add_theme_color_override("font_color", Color("#94a3b8"))
 			wv.add_child(t2)
-			var wb = _make_wz_btn("EQUIPAR" if unl else "👁 PREVIEW / DESBLOQUEAR (⚡%d)" % int(w["cost"]), Vector2(0, 32), Color(0.22, 0.74, 0.97, 0.28) if unl else Color(0.25, 0.28, 0.34, 0.5))
+			var wb = _make_wz_btn("EQUIPAR" if unl else " PREVIEW / DESBLOQUEAR (FICHAS %d)" % int(w["cost"]), Vector2(0, 32), Color(0.22, 0.74, 0.97, 0.28) if unl else Color(0.25, 0.28, 0.34, 0.5))
 			wb.pressed.connect(func():
 				hero_main.equip_weapon(w["glb"], GameState.customization["weapon_color"])
 				var res = GameState.unlock_weapon(i)
@@ -572,16 +572,16 @@ func _refresh_armory_content() -> void:
 		armory_content_box.add_child(cp)
 	else:
 		armory_content_box.add_child(_section_lbl("INVENTARIO DE ACCESORIOS 3D"))
-		for acc_def in [["back_accessory", "Mochila Táctica", "🎒 Mochila Táctica 3D"], ["head_accessory", "Corona Real", "👑 Corona Real 3D"]]:
+		for acc_def in [["back_accessory", "Mochila Táctica", " Mochila Táctica 3D"], ["head_accessory", "Corona Real", " Corona Real 3D"]]:
 			var k = acc_def[0]; var v = acc_def[1]; var lbl = acc_def[2]
 			var on = (str(GameState.customization[k]) == v)
-			var ab = _make_wz_btn(("%s · EQUIPADA ✓" if on else "%s · EQUIPAR") % lbl, Vector2(0, 38), Color(0.22, 0.74, 0.97, 0.25) if on else Color(1, 1, 1, 0.08))
+			var ab = _make_wz_btn(("%s · EQUIPADA [OK]" if on else "%s · EQUIPAR") % lbl, Vector2(0, 38), Color(0.22, 0.74, 0.97, 0.25) if on else Color(1, 1, 1, 0.08))
 			ab.pressed.connect(func():
 				GameState.customization[k] = "Ninguno" if on else v
 				_reload_main_hero(); GameState.save_progress(); _refresh_armory_content()
 			)
 			armory_content_box.add_child(ab)
-		var soon = _make_wz_btn("✨ PRÓXIMAMENTE · MÁS ELEMENTOS POR DESBLOQUEAR", Vector2(0, 42), Color(0.16, 0.20, 0.28, 0.45))
+		var soon = _make_wz_btn(" PRÓXIMAMENTE · MÁS ELEMENTOS POR DESBLOQUEAR", Vector2(0, 42), Color(0.16, 0.20, 0.28, 0.45))
 		soon.pressed.connect(func(): _show_lock_msg("Nuevos accesorios 3D en próximas actualizaciones de CAOS COLOMBIA"))
 		armory_content_box.add_child(soon)
 
@@ -597,7 +597,7 @@ func _build_fighter_screen(canvas: CanvasLayer) -> void:
 	sc.add_child(vb)
 
 	var top = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
+	var back = _make_wz_btn("< ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	top.add_child(back)
 	var tit = Label.new(); tit.text = "  COMBATIENTE · 16 PRENDAS 3D"; tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -635,7 +635,7 @@ func _build_fighter_screen(canvas: CanvasLayer) -> void:
 		hb.add_child(lb); hb.add_child(cp); gcol.add_child(hb)
 	vb.add_child(gcol)
 
-	var btn_aura_test = _make_wz_btn("⚡ PROBAR AURA (En partida se activa con [V])", Vector2(0, 36), Color(0.98, 0.80, 0.08, 0.25))
+	var btn_aura_test = _make_wz_btn("FICHAS  PROBAR AURA (En partida se activa con [V])", Vector2(0, 36), Color(0.98, 0.80, 0.08, 0.25))
 	btn_aura_test.pressed.connect(func():
 		hero_main.trigger_transformation_fx(GameState.customization["aura_color"])
 		hero_main.set_aura_active(true, GameState.customization["aura_color"], 1.5)
@@ -650,7 +650,7 @@ func _refresh_fighter_grid() -> void:
 		var o = GameState.outfit_catalog[i]
 		var unl = GameState.is_outfit_unlocked(i)
 		var eq = (i == equipped_idx)
-		var txt = ("✓ " + o["name"]) if eq else (o["name"] if unl else "🔒 %s (Nvl %d)" % [o["name"], int(o["unlock_level"])])
+		var txt = ("[OK] " + o["name"]) if eq else (o["name"] if unl else "[BLOQ] %s (Nvl %d)" % [o["name"], int(o["unlock_level"])])
 		var bg = Color(0.22, 0.74, 0.97, 0.34) if eq else (Color(1, 1, 1, 0.09) if unl else Color(0.14, 0.16, 0.22, 0.55))
 		var b = _make_wz_btn(txt, Vector2(198, 34), bg)
 		if not unl: b.add_theme_color_override("font_color", Color("#94a3b8"))
@@ -668,7 +668,7 @@ func _refresh_fighter_grid() -> void:
 		fighter_grid_box.add_child(b)
 
 func _build_store_screen(canvas: CanvasLayer) -> void:
-	# TIENDA: "Tienda de Fichas" pequeño + "MEJORAS" grande + íconos brillantes + botón ← ATRÁS
+	# TIENDA: "Tienda de Fichas" pequeño + "MEJORAS" grande + íconos brillantes + botón < ATRÁS
 	ui_store_panel = _make_wz_panel(Color(0.05, 0.08, 0.13, 0.84), 8)
 	ui_store_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	ui_store_panel.offset_left = -460; ui_store_panel.offset_right = -20; ui_store_panel.offset_top = 68; ui_store_panel.offset_bottom = -20
@@ -677,7 +677,7 @@ func _build_store_screen(canvas: CanvasLayer) -> void:
 	var vb = VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); ui_store_panel.add_child(vb)
 
 	var top = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
+	var back = _make_wz_btn("< ATRÁS", Vector2(82, 30), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	top.add_child(back)
 	var sub = Label.new(); sub.text = "  TIENDA DE FICHAS"; sub.add_theme_font_size_override("font_size", 11); sub.add_theme_color_override("font_color", Color("#94a3b8"))
@@ -691,10 +691,10 @@ func _build_store_screen(canvas: CanvasLayer) -> void:
 	vb.add_child(desc)
 
 	var items = [
-		["damage_lvl", "⚔", "POTENCIA DE ARMA", "+18% daño por nivel", Color("#f97316")],
-		["shield_lvl", "🛡", "BLINDAJE TÁCTICO", "+25 HP máximo por nivel", Color("#38bdf8")],
-		["speed_lvl", "⚡", "AGILIDAD DE COMBATE", "+10% velocidad de movimiento", Color("#22c55e")],
-		["supremo_mode", "🔥", "AURA SUPREMA", "Partículas permanentes estilo Dragon Ball", Color("#facc15")]
+		["damage_lvl", "", "POTENCIA DE ARMA", "+18% daño por nivel", Color("#f97316")],
+		["shield_lvl", "", "BLINDAJE TÁCTICO", "+25 HP máximo por nivel", Color("#38bdf8")],
+		["speed_lvl", "FICHAS ", "AGILIDAD DE COMBATE", "+10% velocidad de movimiento", Color("#22c55e")],
+		["supremo_mode", "", "AURA SUPREMA", "Partículas permanentes estilo Dragon Ball", Color("#facc15")]
 	]
 	for it in items:
 		var uk = it[0]; var ico = it[1]; var tit = it[2]; var dsc = it[3]; var col: Color = it[4]
@@ -709,7 +709,7 @@ func _build_store_screen(canvas: CanvasLayer) -> void:
 		var b = _make_wz_btn("", Vector2(102, 36), Color(col.r, col.g, col.b, 0.34))
 		var rf = func():
 			var c = GameState.get_upgrade_cost(uk)
-			b.text = "MÁX ✓" if c <= 0 else "⚡ %d" % c
+			b.text = "MÁX [OK]" if c <= 0 else "FICHAS  %d" % c
 		rf.call()
 		b.pressed.connect(func():
 			var res = GameState.buy_upgrade(uk)
@@ -736,7 +736,7 @@ func _build_profile_screen(canvas: CanvasLayer) -> void:
 
 	var root_v = VBoxContainer.new(); root_v.add_theme_constant_override("separation", 10); left_panel.add_child(root_v)
 	var hdr = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(86, 32), Color(1, 1, 1, 0.10))
+	var back = _make_wz_btn("< ATRÁS", Vector2(86, 32), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	hdr.add_child(back)
 	var tit = Label.new(); tit.text = "   PERFIL DE COMBATIENTE"; tit.add_theme_font_size_override("font_size", 18); tit.add_theme_color_override("font_color", Color("#facc15"))
@@ -774,7 +774,7 @@ func _refresh_profile_content() -> void:
 		var rkl = Label.new(); rkl.text = "   %s · NIVEL %d (XP %d/%d)" % [GameState.get_rank_title(), GameState.player_level, GameState.player_xp, GameState.get_xp_for_next_level()]
 		rkl.add_theme_color_override("font_color", Color("#facc15"))
 		nh.add_child(rkl); iv.add_child(nh)
-		var uid = Label.new(); uid.text = "SALA ACTUAL: %s  |  FICHAS: ⚡%d" % [GameState.room_code, GameState.total_tokens_earned]
+		var uid = Label.new(); uid.text = "SALA ACTUAL: %s  |  FICHAS: FICHAS %d" % [GameState.room_code, GameState.total_tokens_earned]
 		uid.add_theme_font_size_override("font_size", 12); uid.add_theme_color_override("font_color", Color("#94a3b8"))
 		iv.add_child(uid); profile_content_box.add_child(id_card)
 
@@ -829,10 +829,10 @@ func _build_settings_screen(canvas: CanvasLayer) -> void:
 	var vb = VBoxContainer.new(); vb.add_theme_constant_override("separation", 9); ui_settings_screen.add_child(vb)
 
 	var tr = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(84, 30), Color(1, 1, 1, 0.10))
+	var back = _make_wz_btn("< ATRÁS", Vector2(84, 30), Color(1, 1, 1, 0.10))
 	back.pressed.connect(func(): _open_screen("JUGAR"))
 	tr.add_child(back)
-	var tit = Label.new(); tit.text = "   ⚙ AJUSTES"; tit.add_theme_font_size_override("font_size", 17); tit.add_theme_color_override("font_color", Color("#38bdf8"))
+	var tit = Label.new(); tit.text = "   AJUSTES AJUSTES"; tit.add_theme_font_size_override("font_size", 17); tit.add_theme_color_override("font_color", Color("#38bdf8"))
 	tr.add_child(tit); vb.add_child(tr)
 
 	vb.add_child(_section_lbl("NOMBRE DE USUARIO"))
@@ -858,7 +858,7 @@ func _build_settings_screen(canvas: CanvasLayer) -> void:
 	ct.toggled.connect(func(on: bool): GameState.touch_controls_enabled = on; GameState.save_progress())
 	vb.add_child(ct)
 
-	for vd in [["🎵 Música", GameState.music_volume, "m"], ["💥 Efectos / Ambiente", GameState.sfx_volume, "s"], ["🎤 Chat de Voz", GameState.voice_volume, "v"]]:
+	for vd in [[" Música", GameState.music_volume, "m"], [" Efectos / Ambiente", GameState.sfx_volume, "s"], ["MIC  Chat de Voz", GameState.voice_volume, "v"]]:
 		vb.add_child(_section_lbl(vd[0]))
 		var sl = HSlider.new(); sl.min_value = 0.0; sl.max_value = 1.0; sl.step = 0.02; sl.value = vd[1]
 		var vk = vd[2]
@@ -876,7 +876,7 @@ func _build_team_modal(canvas: CanvasLayer) -> void:
 	modal_team.offset_left = -200; modal_team.offset_right = 200; modal_team.offset_top = -105; modal_team.offset_bottom = 105
 	modal_team.visible = false; canvas.add_child(modal_team)
 	var vb = VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); modal_team.add_child(vb)
-	var tit = Label.new(); tit.text = "🛡 NOMBRE DEL EQUIPO"; tit.add_theme_color_override("font_color", Color("#38bdf8")); vb.add_child(tit)
+	var tit = Label.new(); tit.text = " NOMBRE DEL EQUIPO"; tit.add_theme_color_override("font_color", Color("#38bdf8")); vb.add_child(tit)
 	var te = LineEdit.new(); te.text = GameState.team_name; vb.add_child(te)
 	var ok = _make_wz_btn("GUARDAR", Vector2(0, 34), Color(0.22, 0.74, 0.97, 0.35))
 	ok.pressed.connect(func():
@@ -892,25 +892,25 @@ func _build_invite_modal(canvas: CanvasLayer) -> void:
 	modal_invite.visible = false; canvas.add_child(modal_invite)
 	var vb = VBoxContainer.new(); vb.add_theme_constant_override("separation", 9); modal_invite.add_child(vb)
 	var tr = HBoxContainer.new()
-	var back = _make_wz_btn("← ATRÁS", Vector2(82, 28), Color(1, 1, 1, 0.1))
+	var back = _make_wz_btn("< ATRÁS", Vector2(82, 28), Color(1, 1, 1, 0.1))
 	back.pressed.connect(func(): modal_invite.visible = false)
 	tr.add_child(back)
-	var tit = Label.new(); tit.text = "  📲 INVITAR POR ID"; tit.add_theme_color_override("font_color", Color("#38bdf8"))
+	var tit = Label.new(); tit.text = "   INVITAR POR ID"; tit.add_theme_color_override("font_color", Color("#38bdf8"))
 	tr.add_child(tit); vb.add_child(tr)
 	var idl = Label.new(); idl.text = "ID: " + GameState.room_code; idl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	idl.add_theme_font_size_override("font_size", 22); idl.add_theme_color_override("font_color", Color("#facc15")); vb.add_child(idl)
 	var st = Label.new(); st.text = "Comparte el ID para jugar juntos"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; st.add_theme_font_size_override("font_size", 12); vb.add_child(st)
-	var bc = _make_wz_btn("📋 COPIAR SOLO EL ID", Vector2(0, 34), Color(0.22, 0.74, 0.97, 0.25))
-	bc.pressed.connect(func(): DisplayServer.clipboard_set(GameState.room_code); st.text = "✓ ID copiado")
+	var bc = _make_wz_btn(" COPIAR SOLO EL ID", Vector2(0, 34), Color(0.22, 0.74, 0.97, 0.25))
+	bc.pressed.connect(func(): DisplayServer.clipboard_set(GameState.room_code); st.text = "[OK] ID copiado")
 	vb.add_child(bc)
-	var bwa = _make_wz_btn("💬 ENVIAR POR WHATSAPP", Vector2(0, 36), Color(0.13, 0.72, 0.36, 0.36))
-	bwa.pressed.connect(func(): OS.shell_open(GameState.get_whatsapp_invite_url()); st.text = "✓ Abriendo WhatsApp...")
+	var bwa = _make_wz_btn("CHAT ENVIAR POR WHATSAPP", Vector2(0, 36), Color(0.13, 0.72, 0.36, 0.36))
+	bwa.pressed.connect(func(): OS.shell_open(GameState.get_whatsapp_invite_url()); st.text = "[OK] Abriendo WhatsApp...")
 	vb.add_child(bwa)
 	var jr = HBoxContainer.new(); var ji = LineEdit.new(); ji.placeholder_text = "Pegar ID..."; ji.size_flags_horizontal = Control.SIZE_EXPAND_FILL; jr.add_child(ji)
 	var bj = _make_wz_btn("UNIRSE", Vector2(82, 30), Color(1, 1, 1, 0.12))
 	bj.pressed.connect(func():
 		var code = ji.text.strip_edges().to_upper()
-		if not code.is_empty(): GameState.room_code = code; idl.text = "ID: " + code; st.text = "✓ Conectado a " + code
+		if not code.is_empty(): GameState.room_code = code; idl.text = "ID: " + code; st.text = "[OK] Conectado a " + code
 	)
 	jr.add_child(bj); vb.add_child(jr)
 
@@ -936,7 +936,7 @@ func _send_chat(msg: String) -> void:
 
 func _on_track_changed(track_name: String, idx: int, total: int) -> void:
 	if toast_music_lbl:
-		toast_music_lbl.text = "♪ %d/%d · %s" % [idx, total, track_name]
+		toast_music_lbl.text = "MUSICA: %d/%d · %s" % [idx, total, track_name]
 		toast_music.modulate.a = 1.0; toast_timer = 5.0
 
 func _on_mic_changed(enabled: bool) -> void:

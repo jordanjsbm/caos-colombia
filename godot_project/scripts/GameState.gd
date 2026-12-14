@@ -110,12 +110,14 @@ var chat_history: Array[String] = [
 
 func _ready() -> void:
 	randomize()
-	var is_mob = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	var is_mob = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web_ios") or OS.has_feature("web_android") or DisplayServer.is_touchscreen_available()
 	touch_controls_enabled = is_mob
 	if is_mob:
 		graphics_quality = 0
 		shadows_enabled = false
 	load_progress()
+	if is_mob:
+		touch_controls_enabled = true # Siempre activar joystick táctil en celular (Android/iOS/Safari)!
 	if room_code.is_empty():
 		room_code = "BOG-%04d" % randi_range(1000, 9999)
 
@@ -149,7 +151,7 @@ func unlock_weapon(idx: int) -> Dictionary:
 		return {"ok": true, "msg": "Arma equipada"}
 	var cost = int(weapons[idx]["cost"])
 	if total_tokens_earned < cost:
-		return {"ok": false, "msg": "Desbloquéala en Nivel %d o con ⚡%d Fichas" % [int(weapons[idx]["unlock_level"]), cost]}
+		return {"ok": false, "msg": "Desbloquéala en Nivel %d o con FICHAS %d Fichas" % [int(weapons[idx]["unlock_level"]), cost]}
 	total_tokens_earned -= cost
 	unlocked_weapons.append(weapons[idx]["id"])
 	selected_weapon_index = idx
@@ -181,7 +183,7 @@ func get_upgrade_cost(key: String) -> int:
 func buy_upgrade(key: String) -> Dictionary:
 	var cost = get_upgrade_cost(key)
 	if cost <= 0: return {"ok": false, "msg": "Ya está al máximo"}
-	if total_tokens_earned < cost: return {"ok": false, "msg": "Necesitas ⚡%d Fichas" % cost}
+	if total_tokens_earned < cost: return {"ok": false, "msg": "Necesitas FICHAS %d Fichas" % cost}
 	total_tokens_earned -= cost
 	if key == "supremo_mode":
 		upgrades["supremo_mode"] = true
@@ -193,12 +195,12 @@ func buy_upgrade(key: String) -> Dictionary:
 
 func get_medals() -> Array[String]:
 	var out: Array[String] = []
-	if int(stats["wins"]) >= 1: out.append("🏆 Primera Victoria en Bogotá")
-	if int(stats["kills"]) >= 10: out.append("🎯 Tirador Experto (10+ bajas)")
-	if int(stats["best_streak"]) >= 3: out.append("🔥 Intocable (Racha 3+)")
-	if int(stats["bosses_defeated"]) >= 1: out.append("👹 Cazador de Colosos")
-	if int(stats["crates_broken"]) >= 2: out.append("📦 Buscador de Cajas Secretas")
-	if out.is_empty(): out.append("🎖 Completa partidas para desbloquear Medallas")
+	if int(stats["wins"]) >= 1: out.append(" Primera Victoria en Bogotá")
+	if int(stats["kills"]) >= 10: out.append(" Tirador Experto (10+ bajas)")
+	if int(stats["best_streak"]) >= 3: out.append(" Intocable (Racha 3+)")
+	if int(stats["bosses_defeated"]) >= 1: out.append(" Cazador de Colosos")
+	if int(stats["crates_broken"]) >= 2: out.append(" Buscador de Cajas Secretas")
+	if out.is_empty(): out.append(" Completa partidas para desbloquear Medallas")
 	return out
 
 func get_whatsapp_invite_url() -> String:
